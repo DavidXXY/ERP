@@ -10,9 +10,13 @@ describe("http client", () => {
 
   it("adds bearer token to non-login requests", () => {
     sessionStorage.setItem(AUTH_TOKEN_KEY, "token-1");
-    const handler = (http.interceptors.request as unknown as {
-      handlers: Array<{ fulfilled: (c: Record<string, unknown>) => Record<string, unknown> }>;
-    }).handlers[0];
+    const handler = (
+      http.interceptors.request as unknown as {
+        handlers: Array<{
+          fulfilled: (c: Record<string, unknown>) => Record<string, unknown>;
+        }>;
+      }
+    ).handlers[0];
     const config = handler.fulfilled({ url: "/sales/orders", headers: {} });
     expect((config.headers as Record<string, string>).Authorization).toBe(
       "Bearer token-1",
@@ -21,11 +25,17 @@ describe("http client", () => {
 
   it("does not add token to login request", () => {
     sessionStorage.setItem(AUTH_TOKEN_KEY, "token-1");
-    const handler = (http.interceptors.request as unknown as {
-      handlers: Array<{ fulfilled: (c: Record<string, unknown>) => Record<string, unknown> }>;
-    }).handlers[0];
+    const handler = (
+      http.interceptors.request as unknown as {
+        handlers: Array<{
+          fulfilled: (c: Record<string, unknown>) => Record<string, unknown>;
+        }>;
+      }
+    ).handlers[0];
     const config = handler.fulfilled({ url: "/auth/login", headers: {} });
-    expect((config.headers as Record<string, string>).Authorization).toBeUndefined();
+    expect(
+      (config.headers as Record<string, string>).Authorization,
+    ).toBeUndefined();
   });
 
   it("unwraps successful responses and rejects failed envelopes", async () => {

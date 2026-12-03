@@ -111,7 +111,9 @@ onMounted(() => {
       <div class="ai-head">
         <div>
           <h2><RobotOutlined /> AI 知识助手</h2>
-          <p>基于知识库检索回答，答案会标注引用来源；不用于自动记账或自动审批。</p>
+          <p>
+            基于知识库检索回答，答案会标注引用来源；不用于自动记账或自动审批。
+          </p>
         </div>
         <a-tag :color="status?.configured ? 'green' : 'orange'">
           {{ status?.configured ? `已配置 · ${status.model}` : "未配置" }}
@@ -148,8 +150,14 @@ onMounted(() => {
             <a-card v-if="answer" class="ai-answer" :bordered="false">
               <div class="ai-answer-text">{{ answer.answer }}</div>
               <div class="ai-meta">
-                <a-tag>置信度 {{ (answer.confidence * 100).toFixed(0) }}%</a-tag>
-                <a-tag v-for="source in answer.sources" :key="source.id" color="blue">
+                <a-tag
+                  >置信度 {{ (answer.confidence * 100).toFixed(0) }}%</a-tag
+                >
+                <a-tag
+                  v-for="source in answer.sources"
+                  :key="source.id"
+                  color="blue"
+                >
                   引用：{{ source.title }}
                 </a-tag>
               </div>
@@ -170,7 +178,9 @@ onMounted(() => {
         <a-card :bordered="false">
           <div class="ai-actions">
             <a-button type="primary" @click="openKnowledge">新增知识</a-button>
-            <a-button :loading="loadingKnowledge" @click="loadKnowledge">刷新</a-button>
+            <a-button :loading="loadingKnowledge" @click="loadKnowledge"
+              >刷新</a-button
+            >
           </div>
           <a-table
             :data-source="knowledge"
@@ -181,9 +191,17 @@ onMounted(() => {
           >
             <a-table-column title="标题" data-index="title" />
             <a-table-column title="来源" data-index="sourceType" :width="120" />
-            <a-table-column title="关联单号" data-index="sourceNo" :width="160" />
+            <a-table-column
+              title="关联单号"
+              data-index="sourceNo"
+              :width="160"
+            />
             <a-table-column title="标签" data-index="tags" :width="180" />
-            <a-table-column title="创建时间" data-index="createdAt" :width="190" />
+            <a-table-column
+              title="创建时间"
+              data-index="createdAt"
+              :width="190"
+            />
           </a-table>
         </a-card>
       </a-tab-pane>
@@ -212,12 +230,18 @@ onMounted(() => {
         <a-row :gutter="12">
           <a-col :span="8">
             <a-form-item label="来源类型">
-              <a-input v-model:value="knowledgeForm.sourceType" :maxlength="40" />
+              <a-input
+                v-model:value="knowledgeForm.sourceType"
+                :maxlength="40"
+              />
             </a-form-item>
           </a-col>
           <a-col :span="8">
             <a-form-item label="关联单号">
-              <a-input v-model:value="knowledgeForm.sourceNo" :maxlength="120" />
+              <a-input
+                v-model:value="knowledgeForm.sourceNo"
+                :maxlength="120"
+              />
             </a-form-item>
           </a-col>
           <a-col :span="8">

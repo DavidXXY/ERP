@@ -248,7 +248,12 @@ const createOpen = ref(false);
 const attachmentFiles = ref<UploadFile[]>([]);
 const attachmentError = ref("");
 const items = ref<SealApplication[]>([]);
-const references = reactive<OfficeReferences>({ suppliers: [], projects: [], workOrders: [], users: [] });
+const references = reactive<OfficeReferences>({
+  suppliers: [],
+  projects: [],
+  workOrders: [],
+  users: [],
+});
 const formRef = ref();
 const approvalCenterRef = ref<InstanceType<typeof ApprovalCenterView>>();
 const form = reactive({

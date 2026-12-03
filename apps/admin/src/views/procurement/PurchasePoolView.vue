@@ -102,9 +102,7 @@
             >
           </template>
           <template v-else-if="column.key === 'responsible'">
-            {{
-              responsibleNames(record)
-            }}
+            {{ responsibleNames(record) }}
           </template>
           <template v-else-if="column.key === 'quantity'">
             <strong>{{ formatQuantity(record.totalRemainingQuantity) }}</strong>
@@ -540,10 +538,14 @@ function formatQuantity(value: number) {
     maximumFractionDigits: 2,
   }).format(value || 0);
 }
-function responsibleNames(record: { items?: Array<{ requesterName?: string }> }) {
-  return [...new Set((record.items || []).map((item) => item.requesterName))]
-    .filter(Boolean)
-    .join("、") || "-";
+function responsibleNames(record: {
+  items?: Array<{ requesterName?: string }>;
+}) {
+  return (
+    [...new Set((record.items || []).map((item) => item.requesterName))]
+      .filter(Boolean)
+      .join("、") || "-"
+  );
 }
 </script>
 

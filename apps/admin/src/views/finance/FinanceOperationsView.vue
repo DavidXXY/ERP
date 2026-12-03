@@ -911,8 +911,11 @@ const periodColumns = [
   { title: "金额（税价不适用，元）", key: "amount", width: 170 },
   {
     title: "借 / 贷",
-    customRender: ({ record }: { record: { debitAccountCode?: string; creditAccountCode?: string } }) =>
-      `${record.debitAccountCode} / ${record.creditAccountCode}`,
+    customRender: ({
+      record,
+    }: {
+      record: { debitAccountCode?: string; creditAccountCode?: string };
+    }) => `${record.debitAccountCode} / ${record.creditAccountCode}`,
     width: 150,
   },
   { title: "自动转回", key: "reverse", width: 130 },

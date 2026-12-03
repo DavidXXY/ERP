@@ -163,7 +163,9 @@
         <a-card size="small" title="审批流节点">
           <ApprovalProgressFlow
             v-if="approval.nodes?.length"
-            :steps="officeApprovalProgressSteps(approval as unknown as Approval)"
+            :steps="
+              officeApprovalProgressSteps(approval as unknown as Approval)
+            "
           />
           <a-empty v-else description="暂无审批节点" />
         </a-card>
@@ -364,7 +366,8 @@ function expenseDetail(record: MergedOfficeItem) {
 
 function sealAttachments(record: MergedOfficeItem): DocumentRecord[] {
   return record.approvalType === "SEAL"
-    ? ((record.sourceDetail as { attachments?: DocumentRecord[] } | null)?.attachments || [])
+    ? (record.sourceDetail as { attachments?: DocumentRecord[] } | null)
+        ?.attachments || []
     : [];
 }
 
@@ -527,7 +530,9 @@ function officeApprovalProgressSteps(item: Approval): ApprovalProgressStep[] {
   return steps;
 }
 
-function isCurrentApplicant(item: { applicantName?: string } | null | undefined) {
+function isCurrentApplicant(
+  item: { applicantName?: string } | null | undefined,
+) {
   return Boolean(
     item?.applicantName && item.applicantName === auth.user?.displayName,
   );

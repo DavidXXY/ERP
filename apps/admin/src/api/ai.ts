@@ -40,7 +40,12 @@ export const createAiKnowledge = (payload: {
   sourceType?: string;
   sourceNo?: string;
   tags?: string;
-}) => request<AiKnowledgeItem>({ method: "POST", url: "/ai/knowledge", data: payload });
+}) =>
+  request<AiKnowledgeItem>({
+    method: "POST",
+    url: "/ai/knowledge",
+    data: payload,
+  });
 
 export const askAi = (question: string) =>
   request<AiAskResult>({ method: "POST", url: "/ai/ask", data: { question } });

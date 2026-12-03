@@ -201,7 +201,10 @@ async function loadData() {
   }
 }
 
-function handleTableChange(pagination: { current?: number; pageSize?: number }) {
+function handleTableChange(pagination: {
+  current?: number;
+  pageSize?: number;
+}) {
   page.value = (pagination.current ?? 1) - 1;
   size.value = pagination.pageSize ?? 20;
   loadData();

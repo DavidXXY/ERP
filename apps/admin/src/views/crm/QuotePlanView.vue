@@ -754,7 +754,8 @@
                   :precision="2"
                   style="width: 100%"
                   @change="
-                    (val: number | null) => syncReceivable(index, 'amount', val ?? 0)
+                    (val: number | null) =>
+                      syncReceivable(index, 'amount', val ?? 0)
                   " /></template
               ><template v-else-if="column.key === 'ratio'"
                 ><a-input-number
@@ -764,7 +765,8 @@
                   :precision="1"
                   style="width: 100%"
                   @change="
-                    (val: number | null) => syncReceivable(index, 'ratio', val ?? 0)
+                    (val: number | null) =>
+                      syncReceivable(index, 'ratio', val ?? 0)
                   " /></template
               ><template v-else-if="column.key === 'dueDate'"
                 ><a-input

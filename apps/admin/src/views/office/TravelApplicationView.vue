@@ -196,7 +196,12 @@ const loading = ref(false);
 const saving = ref(false);
 const createOpen = ref(false);
 const items = ref<TravelApplication[]>([]);
-const references = reactive<OfficeReferences>({ suppliers: [], projects: [], workOrders: [], users: [] });
+const references = reactive<OfficeReferences>({
+  suppliers: [],
+  projects: [],
+  workOrders: [],
+  users: [],
+});
 const formRef = ref();
 const approvalCenterRef = ref<InstanceType<typeof ApprovalCenterView>>();
 const form = reactive({

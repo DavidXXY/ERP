@@ -106,7 +106,11 @@ export const recordProjectHours = (id: string, actualHours: number) =>
     url: `/collaboration/staff/${id}/hours`,
     data: { actualHours },
   });
-export const actOnCollaborationTodo = (type: string, id: string, data: Record<string, unknown>) =>
+export const actOnCollaborationTodo = (
+  type: string,
+  id: string,
+  data: Record<string, unknown>,
+) =>
   request<unknown>({
     method: "POST",
     url: `/collaboration/todos/${type}/${id}/actions`,
@@ -142,7 +146,11 @@ export const requestBudgetChange = (data: {
   items: Array<{ category: ProjectCostCategory; plannedAmount: number }>;
   reason: string;
 }) =>
-  request<unknown>({ method: "POST", url: "/collaboration/budget-changes", data });
+  request<unknown>({
+    method: "POST",
+    url: "/collaboration/budget-changes",
+    data,
+  });
 export const reviewBudgetChange = (
   id: string,
   decision: string,

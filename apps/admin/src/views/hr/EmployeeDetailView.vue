@@ -675,8 +675,11 @@ const contractColumns = [
   { title: "签署日期", dataIndex: "signDate", width: 120 },
   {
     title: "合同周期",
-    customRender: ({ record }: { record: { startDate?: string; endDate?: string } }) =>
-      `${record.startDate} 至 ${record.endDate || "长期"}`,
+    customRender: ({
+      record,
+    }: {
+      record: { startDate?: string; endDate?: string };
+    }) => `${record.startDate} 至 ${record.endDate || "长期"}`,
   },
   { title: "剩余", key: "days", width: 100 },
   { title: "状态", key: "status", width: 100 },

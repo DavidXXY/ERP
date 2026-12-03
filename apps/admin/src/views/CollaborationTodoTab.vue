@@ -139,9 +139,7 @@
               <a-dropdown>
                 <a-button type="link" size="small">协同操作</a-button>
                 <template #overlay
-                  ><a-menu
-                    @click="openTodoAction(record, $event.key)"
-                  >
+                  ><a-menu @click="openTodoAction(record, $event.key)">
                     <a-menu-item key="COMPLETE">完成</a-menu-item
                     ><a-menu-item key="REOPEN">重新打开</a-menu-item>
                     <a-menu-item key="TRANSFER">转办</a-menu-item
@@ -205,9 +203,7 @@
             <a-dropdown>
               <a-button>协同操作</a-button>
               <template #overlay
-                ><a-menu
-                  @click="openTodoAction(selectedTodo!, $event.key)"
-                >
+                ><a-menu @click="openTodoAction(selectedTodo!, $event.key)">
                   <a-menu-item key="COMPLETE">完成</a-menu-item
                   ><a-menu-item key="REOPEN">重新打开</a-menu-item>
                   <a-menu-item key="TRANSFER">转办</a-menu-item

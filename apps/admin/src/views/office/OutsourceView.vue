@@ -177,7 +177,12 @@ const router = useRouter();
 const loading = ref(false);
 const saving = ref(false);
 const outsourcing = ref<Outsource[]>([]);
-const references = reactive<OfficeReferences>({ suppliers: [], projects: [], workOrders: [], users: [] });
+const references = reactive<OfficeReferences>({
+  suppliers: [],
+  projects: [],
+  workOrders: [],
+  users: [],
+});
 const approvalCenterRef = ref<InstanceType<typeof ApprovalCenterView>>();
 const outsourceOpen = ref(false);
 const outsourceCompleteOpen = ref(false);

@@ -763,7 +763,8 @@ const timesheetForm = reactive<any>({
   });
 const budgetTotal = computed(() =>
   budgetForm.items.reduce(
-    (sum: number, item: { plannedAmount?: number }) => sum + Number(item.plannedAmount || 0),
+    (sum: number, item: { plannedAmount?: number }) =>
+      sum + Number(item.plannedAmount || 0),
     0,
   ),
 );
@@ -978,7 +979,8 @@ const staffColumns = [
   { title: "角色", dataIndex: "roleName" },
   {
     title: "投入",
-    customRender: ({ record }: { record: CollaborationRow }) => `${record.allocationPercent}%`,
+    customRender: ({ record }: { record: CollaborationRow }) =>
+      `${record.allocationPercent}%`,
   },
   {
     title: "计划/实际工时",
@@ -1223,10 +1225,12 @@ async function submitBudget() {
     await requestBudgetChange({
       projectId: budgetForm.projectId,
       requestedAmount: budgetTotal.value,
-      items: budgetForm.items.map((item: { category: ProjectCostCategory; plannedAmount: number }) => ({
-        category: item.category,
-        plannedAmount: Number(item.plannedAmount || 0),
-      })),
+      items: budgetForm.items.map(
+        (item: { category: ProjectCostCategory; plannedAmount: number }) => ({
+          category: item.category,
+          plannedAmount: Number(item.plannedAmount || 0),
+        }),
+      ),
       reason: budgetForm.reason,
     });
     budgetOpen.value = false;

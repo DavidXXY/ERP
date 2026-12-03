@@ -274,7 +274,12 @@ const loading = ref(false);
 const saving = ref(false);
 const paying = ref(false);
 const expenses = ref<Expense[]>([]);
-const references = reactive<OfficeReferences>({ suppliers: [], projects: [], workOrders: [], users: [] });
+const references = reactive<OfficeReferences>({
+  suppliers: [],
+  projects: [],
+  workOrders: [],
+  users: [],
+});
 const approvalCenterRef = ref<InstanceType<typeof ApprovalCenterView>>();
 const expenseOpen = ref(false);
 const paymentOpen = ref(false);

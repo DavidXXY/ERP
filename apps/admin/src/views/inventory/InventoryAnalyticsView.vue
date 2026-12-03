@@ -241,6 +241,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import dayjs from "dayjs";
@@ -381,8 +382,8 @@ async function loadData() {
         costTargets.value = targets;
       })
       .catch(() => undefined);
-  } catch (e: any) {
-    message.error(e.message || "加载失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "加载失败"));
   } finally {
     loading.value = false;
   }
@@ -446,8 +447,8 @@ async function handleConvert() {
     convertOpen.value = false;
     selectedRowKeys.value = [];
     await loadData();
-  } catch (e: any) {
-    message.error(e.message || "生成采购申请失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "生成采购申请失败"));
   } finally {
     converting.value = false;
   }

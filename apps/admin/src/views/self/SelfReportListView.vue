@@ -361,6 +361,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, reactive, ref } from "vue";
 import { message } from "ant-design-vue";
 import { PlusOutlined } from "@ant-design/icons-vue";
@@ -540,8 +541,8 @@ async function submit() {
     message.success("汇报提交成功，已通知抄送人");
     drawer.open = false;
     await load();
-  } catch (error: any) {
-    message.error(error.message || "提交失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "提交失败"));
   } finally {
     saving.value = false;
   }
@@ -551,8 +552,8 @@ async function load() {
   loading.value = true;
   try {
     data.value = await getMyReports();
-  } catch (error: any) {
-    message.error(error.message || "加载失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "加载失败"));
   } finally {
     loading.value = false;
   }

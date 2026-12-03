@@ -1115,6 +1115,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { message, Modal } from "ant-design-vue";
 import { useRoute, useRouter } from "vue-router";
@@ -1749,7 +1750,7 @@ async function loadData() {
     collab.value = collabData;
   } catch (error) {
     errorMessage.value =
-      error instanceof Error ? error.message : "采购数据加载失败";
+      error instanceof Error ? errorText(error) : "采购数据加载失败";
   } finally {
     loading.value = false;
   }
@@ -1767,16 +1768,16 @@ async function loadRequests() {
   try {
     const result = await listPurchaseRequests({ page: 0, size: 999 });
     purchaseRequests.value = result.content;
-  } catch (e: any) {
-    message.error(e instanceof Error ? e.message : "加载采购申请失败");
+  } catch (e: unknown) {
+    message.error(e instanceof Error ? errorText(e) : "加载采购申请失败");
   }
 }
 async function loadOrders() {
   try {
     const result = await listPurchaseOrders({ page: 0, size: 999 });
     purchaseOrders.value = result.content;
-  } catch (e: any) {
-    message.error(e instanceof Error ? e.message : "加载采购订单失败");
+  } catch (e: unknown) {
+    message.error(e instanceof Error ? errorText(e) : "加载采购订单失败");
   }
 }
 
@@ -1934,7 +1935,7 @@ async function handleCreateSupplier() {
     message.success("供应商已新增并提交准入审批");
     await loadData();
   } catch (error) {
-    message.error(error instanceof Error ? error.message : "供应商新增失败");
+    message.error(error instanceof Error ? errorText(error) : "供应商新增失败");
   } finally {
     savingSupplier.value = false;
   }
@@ -1991,7 +1992,7 @@ async function handleApproval() {
     );
     await loadRequests();
   } catch (error) {
-    message.error(error instanceof Error ? error.message : "审批处理失败");
+    message.error(error instanceof Error ? errorText(error) : "审批处理失败");
   } finally {
     savingApproval.value = false;
   }
@@ -2002,7 +2003,7 @@ async function handleSubmitOrder(record: PurchaseOrder) {
     message.success("采购订单已提交审批");
     await loadOrders();
   } catch (error) {
-    message.error(error instanceof Error ? error.message : "提交失败");
+    message.error(error instanceof Error ? errorText(error) : "提交失败");
   }
 }
 
@@ -2016,7 +2017,7 @@ async function handleApproveOrder(record: PurchaseOrder) {
     message.success("采购订单审批通过");
     await loadOrders();
   } catch (error) {
-    message.error(error instanceof Error ? error.message : "审批失败");
+    message.error(error instanceof Error ? errorText(error) : "审批失败");
   }
 }
 
@@ -2033,7 +2034,7 @@ function handleCancelOrder(record: PurchaseOrder) {
         message.success("采购订单已取消");
         await loadOrders();
       } catch (error) {
-        message.error(error instanceof Error ? error.message : "取消失败");
+        message.error(error instanceof Error ? errorText(error) : "取消失败");
       }
     },
   });
@@ -2056,7 +2057,9 @@ async function handleCreateOrder() {
     message.success("采购订单已创建");
     await loadOrders();
   } catch (error) {
-    message.error(error instanceof Error ? error.message : "采购订单新增失败");
+    message.error(
+      error instanceof Error ? errorText(error) : "采购订单新增失败",
+    );
   } finally {
     savingOrder.value = false;
   }
@@ -2080,7 +2083,7 @@ async function handleReceive() {
     );
     await loadData();
   } catch (error) {
-    message.error(error instanceof Error ? error.message : "到货入库失败");
+    message.error(error instanceof Error ? errorText(error) : "到货入库失败");
   } finally {
     savingReceipt.value = false;
   }
@@ -2148,7 +2151,7 @@ async function handleRecordPayment() {
     message.success("付款已登记，供应商门户可查看付款进度与回单");
     await loadData();
   } catch (error) {
-    message.error(error instanceof Error ? error.message : "付款登记失败");
+    message.error(error instanceof Error ? errorText(error) : "付款登记失败");
   } finally {
     savingPayment.value = false;
   }

@@ -655,6 +655,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { message, Modal } from "ant-design-vue";
 import { useRoute, useRouter } from "vue-router";
@@ -1069,8 +1070,8 @@ async function loadData() {
     if (seq !== loadSeq) return;
     Object.assign(data, overview);
     Object.assign(references, refs);
-  } catch (e: any) {
-    if (seq === loadSeq) message.error(e.message || "加载失败");
+  } catch (e: unknown) {
+    if (seq === loadSeq) message.error(errorText(e, "加载失败"));
   } finally {
     if (seq === loadSeq) loading.value = false;
   }
@@ -1100,8 +1101,8 @@ async function applyBudgetRequestIntent() {
 async function downloadReport() {
   try {
     await exportCollaboration(filters);
-  } catch (e: any) {
-    message.error(e.message);
+  } catch (e: unknown) {
+    message.error(errorText(e));
   }
 }
 function editHandover(record: any) {
@@ -1114,8 +1115,8 @@ async function uploadMaterial(file: File) {
     await uploadHandoverMaterial(handoverForm.id, file);
     handoverForm.materialCount = (handoverForm.materialCount || 0) + 1;
     message.success("附件上传成功");
-  } catch (e: any) {
-    message.error(e.message);
+  } catch (e: unknown) {
+    message.error(errorText(e));
   }
   return false;
 }
@@ -1135,8 +1136,8 @@ async function submitHandover() {
     handoverOpen.value = false;
     message.success("交接材料已提交");
     await loadData();
-  } catch (e: any) {
-    message.error(e.message);
+  } catch (e: unknown) {
+    message.error(errorText(e));
   }
 }
 function confirmHandover(record: any) {
@@ -1150,8 +1151,8 @@ function confirmHandover(record: any) {
         });
         message.success("项目交接完成");
         await loadData();
-      } catch (e: any) {
-        message.error(e.message);
+      } catch (e: unknown) {
+        message.error(errorText(e));
       }
     },
   });
@@ -1169,8 +1170,8 @@ async function submitStaff() {
     staffOpen.value = false;
     message.success("派工成功");
     await loadData();
-  } catch (e: any) {
-    message.error(e.message);
+  } catch (e: unknown) {
+    message.error(errorText(e));
   }
 }
 function openTimesheet(record: any) {
@@ -1191,8 +1192,8 @@ async function submitSheet() {
     timesheetOpen.value = false;
     message.success("工时已提交审批");
     await loadData();
-  } catch (e: any) {
-    message.error(e.message);
+  } catch (e: unknown) {
+    message.error(errorText(e));
   }
 }
 function reviewSheet(record: any, decision: string) {
@@ -1207,8 +1208,8 @@ function reviewSheet(record: any, decision: string) {
           decision === "APPROVED" ? "工时确认" : "请补充工作内容",
         );
         await loadData();
-      } catch (e: any) {
-        message.error(e.message);
+      } catch (e: unknown) {
+        message.error(errorText(e));
       }
     },
   });
@@ -1229,8 +1230,8 @@ async function submitBudget() {
     budgetOpen.value = false;
     message.success("预算变更已提交");
     await loadData();
-  } catch (e: any) {
-    message.error(e.message);
+  } catch (e: unknown) {
+    message.error(errorText(e));
   }
 }
 function reviewBudget(record: any, decision: string) {
@@ -1245,8 +1246,8 @@ function reviewBudget(record: any, decision: string) {
           decision === "APPROVED" ? "同意调整" : "不同意调整",
         );
         await loadData();
-      } catch (e: any) {
-        message.error(e.message);
+      } catch (e: unknown) {
+        message.error(errorText(e));
       }
     },
   });
@@ -1259,8 +1260,8 @@ async function submitPeriodLock() {
     periodOpen.value = false;
     message.success("该月工时已锁定");
     await loadData();
-  } catch (e: any) {
-    message.error(e.message);
+  } catch (e: unknown) {
+    message.error(errorText(e));
   }
 }
 async function submitResponsibility() {
@@ -1270,8 +1271,8 @@ async function submitResponsibility() {
     responsibilityOpen.value = false;
     message.success("责任矩阵已保存");
     await loadData();
-  } catch (e: any) {
-    message.error(e.message);
+  } catch (e: unknown) {
+    message.error(errorText(e));
   }
 }
 watch(
@@ -1297,8 +1298,8 @@ watch(
         plannedAmount: Number(item.plannedAmount || 0),
       }));
       budgetForm.requestedAmount = budgetTotal.value;
-    } catch (error: any) {
-      message.error(error?.message || "项目预算明细加载失败");
+    } catch (error: unknown) {
+      message.error(errorText(error, "项目预算明细加载失败"));
     }
   },
 );

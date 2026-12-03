@@ -717,6 +717,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import dayjs, { type Dayjs } from "dayjs";
 import { message } from "ant-design-vue";
@@ -1021,8 +1022,8 @@ async function loadAll() {
     snapshotRows.value = s;
     voucherRequests.value = v;
     projectRows.value = projects;
-  } catch (e: any) {
-    if (seq === loadSeq) message.error(e?.message || "财务运营数据加载失败");
+  } catch (e: unknown) {
+    if (seq === loadSeq) message.error(errorText(e, "财务运营数据加载失败"));
   } finally {
     if (seq === loadSeq) loading.value = false;
   }
@@ -1056,8 +1057,8 @@ async function savePeriodJob() {
     periodModal.value = false;
     message.success("期末任务已建立");
     await loadAll();
-  } catch (e: any) {
-    message.error(e?.message || "期末任务建立失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "期末任务建立失败"));
   } finally {
     saving.value = false;
   }
@@ -1067,8 +1068,8 @@ async function executeJob(row: PeriodJob) {
     await executePeriodJob(row.id);
     message.success("期末凭证已完成");
     await loadAll();
-  } catch (e: any) {
-    message.error(e?.message || "期末凭证执行失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "期末凭证执行失败"));
   }
 }
 async function reverseDue() {
@@ -1076,8 +1077,8 @@ async function reverseDue() {
     await reverseDuePeriodJobs(dayjs().format("YYYY-MM-DD"));
     message.success("到期转回处理完成");
     await loadAll();
-  } catch (e: any) {
-    message.error(e?.message || "到期转回处理失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "到期转回处理失败"));
   }
 }
 function openPartnerConfirm(row: PartnerStatement) {
@@ -1101,8 +1102,8 @@ async function confirmPartner() {
     partnerModal.value = false;
     message.success("往来确认已留痕");
     await loadAll();
-  } catch (e: any) {
-    message.error(e?.message || "往来确认失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "往来确认失败"));
   } finally {
     saving.value = false;
   }
@@ -1118,8 +1119,8 @@ async function saveCashScenario() {
     cashModal.value = false;
     message.success("现金情景已生成");
     await loadAll();
-  } catch (e: any) {
-    message.error(e?.message || "现金情景生成失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "现金情景生成失败"));
   } finally {
     saving.value = false;
   }
@@ -1129,8 +1130,8 @@ async function reconcileTax() {
     await reconcileTaxFiling(year.value, month.value);
     message.success("税务勾稽完成");
     await loadAll();
-  } catch (e: any) {
-    message.error(e?.message || "税务勾稽失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "税务勾稽失败"));
   }
 }
 function openTaxLock(row: TaxFiling) {
@@ -1151,8 +1152,8 @@ async function confirmTaxLock() {
     taxModal.value = false;
     message.success("申报已锁定并固化快照");
     await loadAll();
-  } catch (e: any) {
-    message.error(e?.message || "申报锁定失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "申报锁定失败"));
   } finally {
     saving.value = false;
   }
@@ -1181,8 +1182,8 @@ async function saveConsolidation() {
     consolidationModal.value = false;
     message.success("合并批次已建立");
     await loadAll();
-  } catch (e: any) {
-    message.error(e?.message || "合并批次建立失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "合并批次建立失败"));
   } finally {
     saving.value = false;
   }
@@ -1192,8 +1193,8 @@ async function completeRun(row: Consolidation) {
     await completeConsolidation(row.id);
     message.success("合并底稿已固化");
     await loadAll();
-  } catch (e: any) {
-    message.error(e?.message || "合并底稿固化失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "合并底稿固化失败"));
   }
 }
 async function captureCurrentSnapshot() {
@@ -1212,8 +1213,8 @@ async function captureCurrentSnapshot() {
     });
     message.success("当前概览已固化");
     await loadAll();
-  } catch (e: any) {
-    message.error(e?.message || "当前概览固化失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "当前概览固化失败"));
   }
 }
 function money(v: number) {

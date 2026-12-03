@@ -422,6 +422,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { message } from "ant-design-vue";
@@ -644,8 +645,8 @@ async function loadData() {
     requests.value = result.content;
     projects.value = targets.projects;
     departments.value = targets.departments;
-  } catch (error: any) {
-    message.error(error.message || "采购申请加载失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "采购申请加载失败"));
   } finally {
     loading.value = false;
   }
@@ -707,7 +708,7 @@ async function handleCreate() {
       bizId: created.batchId || created.id,
       title: `整批附件 · ${created.batchCode || created.code}`,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     if (
       !showBudgetOverrunPrompt(
         error,
@@ -761,7 +762,7 @@ async function handleImport() {
       bizId: result.batchId,
       title: `整批附件 · ${result.batchCode}`,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     if (
       !showBudgetOverrunPrompt(
         error,
@@ -814,8 +815,8 @@ async function loadDocuments() {
       attachmentTarget.value.bizType,
       attachmentTarget.value.bizId,
     );
-  } catch (error: any) {
-    message.error(error.message || "附件加载失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "附件加载失败"));
   } finally {
     documentsLoading.value = false;
   }
@@ -831,8 +832,8 @@ async function uploadAttachment(file: File) {
     });
     message.success(`${file.name} 已上传`);
     await loadDocuments();
-  } catch (error: any) {
-    message.error(error.message || "附件上传失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "附件上传失败"));
   }
   return false;
 }
@@ -881,7 +882,7 @@ async function handleExport() {
     await exportProcurementRequests();
     message.success("采购申请已导出");
   } catch (e) {
-    message.error(e instanceof Error ? e.message : "导出失败");
+    message.error(e instanceof Error ? errorText(e) : "导出失败");
   } finally {
     exporting.value = false;
   }

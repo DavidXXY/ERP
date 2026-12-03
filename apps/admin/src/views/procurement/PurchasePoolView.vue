@@ -296,6 +296,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { message } from "ant-design-vue";
@@ -432,8 +433,8 @@ async function loadData() {
   loading.value = true;
   try {
     Object.assign(pool, await listProcurementPurchasePool());
-  } catch (error: any) {
-    message.error(error.message || "待采购清单加载失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "待采购清单加载失败"));
   } finally {
     loading.value = false;
   }
@@ -499,8 +500,8 @@ async function handleCreateInquiry() {
     selectedGroupKeys.value = [];
     selectedRequestIds.value = [];
     await loadData();
-  } catch (error: any) {
-    message.error(error.message || "集中询价创建失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "集中询价创建失败"));
   } finally {
     saving.value = false;
   }

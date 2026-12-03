@@ -149,6 +149,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { message } from "ant-design-vue";
@@ -187,7 +188,7 @@ async function handleSubmit(record: PurchaseOrder) {
     message.success("订单已提交审批");
     await loadData();
   } catch (e) {
-    message.error(e instanceof Error ? e.message : "提交失败");
+    message.error(e instanceof Error ? errorText(e) : "提交失败");
   }
 }
 async function handleApproval(
@@ -205,7 +206,7 @@ async function handleApproval(
     );
     await loadData();
   } catch (e) {
-    message.error(e instanceof Error ? e.message : "审批失败");
+    message.error(e instanceof Error ? errorText(e) : "审批失败");
   }
 }
 async function handleClose(record: PurchaseOrder) {
@@ -214,7 +215,7 @@ async function handleClose(record: PurchaseOrder) {
     message.success("订单已关闭，未交数量不再接收");
     await loadData();
   } catch (e) {
-    message.error(e instanceof Error ? e.message : "关闭失败");
+    message.error(e instanceof Error ? errorText(e) : "关闭失败");
   }
 }
 onMounted(loadData);
@@ -223,8 +224,8 @@ async function loadData() {
   try {
     const result = await listPurchaseOrders({ page: 0, size: 999 });
     orders.value = result.content;
-  } catch (e: any) {
-    message.error(e.message || "加载失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "加载失败"));
   } finally {
     loading.value = false;
   }
@@ -247,7 +248,7 @@ async function handleExport() {
     await exportProcurementOrders();
     message.success("采购订单已导出");
   } catch (e) {
-    message.error(e instanceof Error ? e.message : "导出失败");
+    message.error(e instanceof Error ? errorText(e) : "导出失败");
   } finally {
     exporting.value = false;
   }

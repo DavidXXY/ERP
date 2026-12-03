@@ -521,6 +521,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
 import { message, DatePicker } from "ant-design-vue";
@@ -822,8 +823,8 @@ async function loadData() {
     managedProjects.value = projectPage.content.filter(
       (item) => item.managerName === emp.employee.name,
     );
-  } catch (error: any) {
-    message.error(error.message || "加载失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "加载失败"));
   } finally {
     loading.value = false;
   }
@@ -910,8 +911,8 @@ async function saveEducation() {
     educationModal.value = false;
     message.success("教育经历已保存");
     educations.value = await listEducations(employeeId.value);
-  } catch (error: any) {
-    message.error(error.message || "保存失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "保存失败"));
   } finally {
     saving.value = false;
   }
@@ -921,8 +922,8 @@ async function removeEducation(id: string) {
     await deleteEducation(id);
     message.success("已删除");
     educations.value = await listEducations(employeeId.value);
-  } catch (error: any) {
-    message.error(error.message || "删除失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "删除失败"));
   }
 }
 
@@ -970,8 +971,8 @@ async function saveWorkExperience() {
     workModal.value = false;
     message.success("工作经历已保存");
     workExperiences.value = await listWorkExperiences(employeeId.value);
-  } catch (error: any) {
-    message.error(error.message || "保存失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "保存失败"));
   } finally {
     saving.value = false;
   }
@@ -981,8 +982,8 @@ async function removeWorkExperience(id: string) {
     await deleteWorkExperience(id);
     message.success("已删除");
     workExperiences.value = await listWorkExperiences(employeeId.value);
-  } catch (error: any) {
-    message.error(error.message || "删除失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "删除失败"));
   }
 }
 
@@ -1028,8 +1029,8 @@ async function saveEmergencyContact() {
     contactModal.value = false;
     message.success("紧急联系人已保存");
     emergencyContacts.value = await listEmergencyContacts(employeeId.value);
-  } catch (error: any) {
-    message.error(error.message || "保存失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "保存失败"));
   } finally {
     saving.value = false;
   }
@@ -1039,8 +1040,8 @@ async function removeEmergencyContact(id: string) {
     await deleteEmergencyContact(id);
     message.success("已删除");
     emergencyContacts.value = await listEmergencyContacts(employeeId.value);
-  } catch (error: any) {
-    message.error(error.message || "删除失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "删除失败"));
   }
 }
 

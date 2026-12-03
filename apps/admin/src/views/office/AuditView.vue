@@ -138,6 +138,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { onMounted, ref } from "vue";
 import type { Dayjs } from "dayjs";
 import { message } from "ant-design-vue";
@@ -193,8 +194,8 @@ async function loadData() {
     });
     auditLogs.value = result.content;
     total.value = result.totalElements;
-  } catch (e: any) {
-    message.error(e.message || "加载审计日志失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "加载审计日志失败"));
   } finally {
     loading.value = false;
   }

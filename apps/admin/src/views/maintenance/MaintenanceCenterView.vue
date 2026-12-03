@@ -487,6 +487,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import dayjs, { type Dayjs } from "dayjs";
 import { message } from "ant-design-vue";
@@ -642,8 +643,8 @@ async function loadAll() {
       api.listCertificates(),
     ]);
     if (canManage.value) assignees.value = await api.listAssignees();
-  } catch (error: any) {
-    message.error(error.message || "维保数据加载失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "维保数据加载失败"));
   } finally {
     loading.value = false;
   }
@@ -710,8 +711,8 @@ async function saveEquipment() {
     equipmentOpen.value = false;
     message.success("设备已保存");
     await loadAll();
-  } catch (error: any) {
-    message.error(error.message || "保存失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "保存失败"));
   } finally {
     saving.value = false;
   }
@@ -773,8 +774,8 @@ async function savePlan() {
     planOpen.value = false;
     message.success("计划已保存");
     await loadAll();
-  } catch (error: any) {
-    message.error(error.message || "保存失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "保存失败"));
   } finally {
     saving.value = false;
   }
@@ -783,9 +784,9 @@ async function togglePlan(item: Plan, value: boolean) {
   try {
     await api.setPlanEnabled(item.id, value);
     message.success(value ? "计划已启用" : "计划已停用");
-  } catch (error: any) {
+  } catch (error: unknown) {
     item.enabled = !value;
-    message.error(error.message || "操作失败");
+    message.error(errorText(error, "操作失败"));
   }
 }
 async function generateOne(item: Plan) {
@@ -793,8 +794,8 @@ async function generateOne(item: Plan) {
     const result = await api.generatePlans(item.id);
     message.success(`已生成 ${result.generated} 张工单`);
     await loadAll();
-  } catch (error: any) {
-    message.error(error.message || "生成失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "生成失败"));
   }
 }
 async function runDuePlans() {
@@ -802,8 +803,8 @@ async function runDuePlans() {
     const result = await api.generatePlans();
     message.success(`已生成 ${result.generated} 张到期工单`);
     await loadAll();
-  } catch (error: any) {
-    message.error(error.message || "生成失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "生成失败"));
   }
 }
 
@@ -842,8 +843,8 @@ async function saveOrder() {
     orderOpen.value = false;
     message.success("工单已创建");
     await loadAll();
-  } catch (error: any) {
-    message.error(error.message || "创建失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "创建失败"));
   } finally {
     saving.value = false;
   }
@@ -871,8 +872,8 @@ async function saveAssign() {
     assignOpen.value = false;
     message.success("派工完成");
     await loadAll();
-  } catch (error: any) {
-    message.error(error.message || "派工失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "派工失败"));
   } finally {
     saving.value = false;
   }
@@ -900,8 +901,8 @@ async function saveAccept() {
         : "验收完成",
     );
     await loadAll();
-  } catch (error: any) {
-    message.error(error.message || "验收失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "验收失败"));
   } finally {
     saving.value = false;
   }
@@ -947,8 +948,8 @@ async function saveCertificate() {
     certificateOpen.value = false;
     message.success("证书已保存");
     await loadAll();
-  } catch (error: any) {
-    message.error(error.message || "保存失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "保存失败"));
   } finally {
     saving.value = false;
   }
@@ -958,8 +959,8 @@ async function removeCertificate(id: string) {
     await api.deleteCertificate(id);
     message.success("证书已删除");
     await loadAll();
-  } catch (error: any) {
-    message.error(error.message || "删除失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "删除失败"));
   }
 }
 function isOverdue(value?: string) {

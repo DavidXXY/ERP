@@ -526,7 +526,7 @@ create table ai_feedback (
 | 项 | 状态 | 落地内容 |
 | --- | --- | --- |
 | 审批统一 | 已完成（契约层） | `ApprovalSourceHandler` 注册表 + 四个来源适配器（OA/项目/报价/合同变更），统一决策契约、权限与响应；底层状态机仍由各域保存，未做一次性并表 |
-| God Class | 部分完成 | 拆出 `PurchaseImportParser`（采购 2040→1812）、`ProjectNotificationService`（项目 1843→1790）、`OfficeNotificationService`（办公 1431→1322）；`SupplierPortalService` 2448、`CrmOperationsService` 2167 因与私有 helper/仓储深度耦合，保留待按领域整体重构 |
+| God Class | 部分完成 | 拆出 `PurchaseImportParser`（采购 2040→1812）、`ProjectNotificationService`（项目 1843→1790）、`OfficeNotificationService`（办公 1431→1322）；`CrmOperationsService` 2167→2078（拆出 `CrmInvoiceService`）；`SupplierPortalService` 2448 因与私有 helper/仓储深度耦合，保留待按领域整体重构 |
 | 显式 `: any` | 已完成 | 管理端 `grep ": any"` 为 0（排除 CSS `anywhere`）；协同、审批、CRM、采购、库存、财务页面补齐行类型与事件类型 |
 | 前端测试 | 已完成 | 新增 error/date/code/http 四组单测，用例 40→52；覆盖率仍约 9%–10%，提升需按页面补组件测试 |
 | AI 知识助手 | 已完成 | 知识库 + 关键词/中文二元组召回 + 引用回答；`V164`；`POST /api/ai/ask`；5 条检索金标 recall@1=5/5；管理端「AI 助手」 |

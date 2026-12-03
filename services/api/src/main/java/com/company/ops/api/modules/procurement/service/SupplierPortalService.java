@@ -84,7 +84,7 @@ public class SupplierPortalService {
   private final ProcurementContractRepository contracts;
   private final ProcurementOrderDocumentRepository orderDocuments;
   private final PurchaseOrderRepository orders;
-  private final SupplierPortalFinanceMapper financeMapper;
+  private final SupplierPortalViewMapper viewMapper;
   private final GoodsReceiptRepository receipts;
   private final PurchaseOrderChangeRepository orderChanges;
   private final SupplierInvoiceSubmissionRepository invoiceSubmissions;
@@ -162,7 +162,7 @@ public class SupplierPortalService {
     this.contracts = contracts;
     this.orderDocuments = orderDocuments;
     this.orders = orders;
-    this.financeMapper = new SupplierPortalFinanceMapper(orders);
+    this.viewMapper = new SupplierPortalViewMapper(orders, orderDocuments);
     this.receipts = receipts;
     this.orderChanges = orderChanges;
     this.invoiceSubmissions = invoiceSubmissions;
@@ -863,7 +863,7 @@ public class SupplierPortalService {
   @Transactional(readOnly = true)
   public List<PortalChangeRequestResponse> listChangeRequests(SupplierPortalPrincipal principal) {
     return supplierChanges.findBySupplierIdOrderByCreatedAtDesc(principal.supplierId()).stream()
-        .map(this::changeView).toList();
+        .map(viewMapper::changeView).toList();
   }
 
   @Transactional
@@ -907,7 +907,7 @@ public class SupplierPortalService {
     change.setRequestedByName(principal.contactName());
     change.setRequestSource("PORTAL");
     change.setStatus("PENDING");
-    return changeView(supplierChanges.save(change));
+    return viewMapper.changeView(supplierChanges.save(change));
   }
 
   @Transactional(readOnly = true)
@@ -1058,13 +1058,13 @@ public class SupplierPortalService {
   @Transactional(readOnly = true)
   public List<ProcurementShipmentResponse> listMyShipments(SupplierPortalPrincipal principal) {
     return shipments.findBySupplierIdOrderByCreatedAtDesc(principal.supplierId()).stream()
-        .map(item -> shipmentView(item, null)).toList();
+        .map(item -> viewMapper.shipmentView(item, null)).toList();
   }
 
   @Transactional(readOnly = true)
   public List<Map<String, Object>> listMyInvoices(SupplierPortalPrincipal principal) {
     return invoices.findBySupplierIdOrderByCreatedAtDesc(principal.supplierId()).stream()
-        .map(financeMapper::invoiceView).toList();
+        .map(viewMapper::invoiceView).toList();
   }
 
   @Transactional
@@ -1123,7 +1123,7 @@ public class SupplierPortalService {
               + "，发票号 " + invoiceNo + "），请及时审核。",
           "INVOICE_SUBMISSION", saved.getId(),
           "PORTAL_INVOICE_SUBMISSION:" + saved.getId());
-      return financeMapper.invoiceSubmissionView(saved, order.getCode(), null);
+      return viewMapper.invoiceSubmissionView(saved, order.getCode(), null);
     } catch (RuntimeException exception) {
       if (stored != null) storage.delete(stored.relativePath());
       throw exception;
@@ -1135,7 +1135,7 @@ public class SupplierPortalService {
       SupplierPortalPrincipal principal
   ) {
     return invoiceSubmissions.findBySupplierIdOrderByCreatedAtDesc(principal.supplierId()).stream()
-        .map(item -> financeMapper.invoiceSubmissionView(item, orderCode(item.getOrderId()), null))
+        .map(item -> viewMapper.invoiceSubmissionView(item, orderCode(item.getOrderId()), null))
         .toList();
   }
 
@@ -1164,7 +1164,7 @@ public class SupplierPortalService {
   @Transactional(readOnly = true)
   public List<Map<String, Object>> listMyPayables(SupplierPortalPrincipal principal) {
     return payables.findBySupplierIdOrderByCreatedAtDesc(principal.supplierId()).stream()
-        .map(financeMapper::payableView).toList();
+        .map(viewMapper::payableView).toList();
   }
 
   @Transactional(readOnly = true)
@@ -1299,7 +1299,7 @@ public class SupplierPortalService {
       rowIndex = 1;
       for (SupplierInvoiceSubmission submission
           : invoiceSubmissions.findBySupplierIdOrderByCreatedAtDesc(supplierId)) {
-        InvoiceSubmissionResponse view = financeMapper.invoiceSubmissionView(
+        InvoiceSubmissionResponse view = viewMapper.invoiceSubmissionView(
             submission, orderCode(submission.getOrderId()), null);
         Row row = submissionSheet.createRow(rowIndex++);
         int c = 0;
@@ -1408,7 +1408,7 @@ public class SupplierPortalService {
       if ("REJECTED".equals(contract.getStatus()) || "SUPERSEDED".equals(contract.getStatus())) continue;
       Map<String, Object> entry = new LinkedHashMap<>();
       entry.put("order", null);
-      entry.put("contract", contractView(contract));
+      entry.put("contract", viewMapper.contractView(contract));
       entry.put("inquiry", inquiryRef(contract.getInquiryId()));
       entry.put("quote", contract.getInquiryId() == null
           ? null : selectedQuoteView(contract.getInquiryId(), supplierId));
@@ -1432,53 +1432,21 @@ public class SupplierPortalService {
       List<ProcurementOrderDocument> orderDocuments
   ) {
     Map<String, Object> entry = new LinkedHashMap<>();
-    entry.put("order", orderView(order));
-    entry.put("contract", contract == null ? null : contractView(contract));
+    entry.put("order", viewMapper.orderView(order));
+    entry.put("contract", contract == null ? null : viewMapper.contractView(contract));
     entry.put("inquiry", inquiryRef(order.getInquiryId()));
     entry.put("quote", order.getInquiryId() == null
         ? null : selectedQuoteView(order.getInquiryId(), order.getSupplierId()));
     entry.put("quoteAttachments", order.getInquiryId() == null
         ? List.of() : quoteAttachmentsView(order.getInquiryId(), order.getSupplierId()));
     entry.put("shipments", orderShipments.stream()
-        .map(item -> shipmentView(item, order.getCode())).toList());
-    entry.put("receipts", orderReceipts.stream().map(this::receiptView).toList());
-    entry.put("changes", orderChanges.stream().map(this::orderChangeView).toList());
-    entry.put("documents", orderDocuments.stream().map(this::orderDocumentView).toList());
+        .map(item -> viewMapper.shipmentView(item, order.getCode())).toList());
+    entry.put("receipts", orderReceipts.stream().map(viewMapper::receiptView).toList());
+    entry.put("changes", orderChanges.stream().map(viewMapper::orderChangeView).toList());
+    entry.put("documents", orderDocuments.stream().map(viewMapper::orderDocumentView).toList());
     return entry;
   }
 
-  private Map<String, Object> orderView(PurchaseOrder order) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", order.getId());
-    view.put("code", order.getCode());
-    view.put("partName", order.getPartName());
-    view.put("orderedQty", order.getOrderedQty());
-    view.put("receivedQty", order.getReceivedQty());
-    view.put("unitPrice", order.getUnitPrice());
-    view.put("taxRate", order.getTaxRate());
-    view.put("orderAmount", order.getOrderAmount());
-    BigDecimal materialAmount = value(order.getOrderedQty()).multiply(value(order.getUnitPrice()));
-    BigDecimal remainingQty = value(order.getOrderedQty()).subtract(value(order.getReceivedQty()));
-    view.put("materialAmount", materialAmount);
-    view.put("remainingQty", remainingQty);
-    view.put("remainingAmount", remainingQty.multiply(value(order.getUnitPrice())));
-    view.put("currency", order.getCurrency());
-    view.put("freightAmount", order.getFreightAmount());
-    view.put("status", order.getStatus() == null ? null : order.getStatus().name());
-    view.put("approvalStatus", order.getApprovalStatus() == null ? null : order.getApprovalStatus().name());
-    view.put("approvalComment", order.getApprovalComment());
-    view.put("approverName", order.getApproverName());
-    view.put("approvedAt", order.getApprovedAt());
-    view.put("expectedDeliveryDate",
-        order.getExpectedDeliveryDate() == null ? "" : order.getExpectedDeliveryDate().toString());
-    view.put("costTargetName", order.getCostTargetName());
-    view.put("sourceReason", order.getSourceReason());
-    view.put("responsibleName", order.getResponsibleName());
-    view.put("submittedAt", order.getSubmittedAt());
-    view.put("closedAt", order.getClosedAt());
-    view.put("createdAt", order.getCreatedAt());
-    return view;
-  }
 
   private Map<String, Object> selectedQuoteView(UUID inquiryId, UUID supplierId) {
     SupplierQuotation quote = quotes.findByInquiryIdAndSupplierId(inquiryId, supplierId).orElse(null);
@@ -1493,56 +1461,7 @@ public class SupplierPortalService {
         .map(this::attachment).toList();
   }
 
-  private Map<String, Object> receiptView(GoodsReceipt receipt) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", receipt.getId());
-    view.put("code", receipt.getCode());
-    view.put("quantity", receipt.getQuantity());
-    view.put("unitPrice", receipt.getUnitPrice());
-    view.put("taxRate", receipt.getTaxRate());
-    view.put("amount", receipt.getAmount());
-    view.put("receivedDate", receipt.getReceivedDate());
-    view.put("deliveryNo", receipt.getDeliveryNo());
-    view.put("carrier", receipt.getCarrier());
-    view.put("receiverName", receipt.getReceiverName());
-    view.put("inspectionStatus", receipt.getInspectionStatus());
-    view.put("qualifiedQty", receipt.getQualifiedQty());
-    view.put("rejectedQty", receipt.getRejectedQty());
-    view.put("inspectorName", receipt.getInspectorName());
-    view.put("inspectionComment", receipt.getInspectionComment());
-    view.put("inspectedAt", receipt.getInspectedAt());
-    view.put("appealStatus", receipt.getAppealStatus());
-    view.put("appealReason", receipt.getAppealReason());
-    view.put("appealedAt", receipt.getAppealedAt());
-    view.put("appealResolution", receipt.getAppealResolution());
-    view.put("appealReviewComment", receipt.getAppealReviewComment());
-    view.put("appealReviewedBy", receipt.getAppealReviewedBy());
-    view.put("appealReviewedAt", receipt.getAppealReviewedAt());
-    return view;
-  }
 
-  private Map<String, Object> orderChangeView(PurchaseOrderChange change) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", change.getId());
-    view.put("changeNo", change.getChangeNo());
-    view.put("changeType", change.getChangeType());
-    view.put("quantityBefore", change.getQuantityBefore());
-    view.put("quantityAfter", change.getQuantityAfter());
-    view.put("unitPriceBefore", change.getUnitPriceBefore());
-    view.put("unitPriceAfter", change.getUnitPriceAfter());
-    view.put("expectedDateBefore", change.getExpectedDateBefore());
-    view.put("expectedDateAfter", change.getExpectedDateAfter());
-    view.put("reason", change.getReason());
-    view.put("status", change.getStatus());
-    view.put("createdByName", change.getCreatedByName());
-    view.put("decidedByName", change.getDecidedByName());
-    view.put("decisionComment", change.getDecisionComment());
-    view.put("supplierResponse", change.getSupplierResponse());
-    view.put("supplierComment", change.getSupplierComment());
-    view.put("supplierRespondedAt", change.getSupplierRespondedAt());
-    view.put("createdAt", change.getCreatedAt());
-    return view;
-  }
 
   @Transactional
   public Map<String, Object> respondOrderChange(
@@ -1575,7 +1494,7 @@ public class SupplierPortalService {
     change.setSupplierResponse(response);
     change.setSupplierComment(trim(request.comment()));
     change.setSupplierRespondedAt(OffsetDateTime.now());
-    return orderChangeView(orderChanges.save(change));
+    return viewMapper.orderChangeView(orderChanges.save(change));
   }
 
   @Transactional
@@ -1609,7 +1528,7 @@ public class SupplierPortalService {
             + " 的收货记录发起质检申诉，请及时处理。",
         "APPEAL", receipt.getId(),
         "PORTAL_RECEIPT_APPEAL:" + receipt.getId());
-    return receiptView(receipts.save(receipt));
+    return viewMapper.receiptView(receipts.save(receipt));
   }
 
   private Map<String, Object> inquiryRef(UUID inquiryId) {
@@ -1663,7 +1582,7 @@ public class SupplierPortalService {
     ProcurementShipment saved = shipments.save(shipment);
     recordActivity(requireAccount(principal.accountId()), "SHIPMENT_CREATE",
         "回传发货信息 " + order.getCode() + "，送货单号 " + (saved.getDeliveryNo() == null ? "—" : saved.getDeliveryNo()), null);
-    return shipmentView(saved, order.getCode());
+    return viewMapper.shipmentView(saved, order.getCode());
   }
 
   @Transactional
@@ -1694,7 +1613,7 @@ public class SupplierPortalService {
     PurchaseOrder order = orders.findById(saved.getOrderId()).orElse(null);
     recordActivity(requireAccount(principal.accountId()), "SHIPMENT_UPDATE",
         "修改发货信息 " + (order == null ? "" : order.getCode() + "，") + "送货单号 " + deliveryNo, null);
-    return shipmentView(saved, order == null ? null : order.getCode());
+    return viewMapper.shipmentView(saved, order == null ? null : order.getCode());
   }
 
   @Transactional
@@ -1817,13 +1736,6 @@ public class SupplierPortalService {
         item.getSha256(), item.getCreatedAt());
   }
 
-  private ProcurementShipmentResponse shipmentView(ProcurementShipment item, String orderCode) {
-    return new ProcurementShipmentResponse(
-        item.getId(), item.getOrderId(), orderCode, item.getSupplierId(), null,
-        item.getDeliveryNo(), item.getCarrier(), item.getExpectedArrival(),
-        item.getRemark(), item.getStatus(), null, item.getCreatedAt(),
-        item.getReviewComment(), item.getReviewedBy(), item.getReviewedAt());
-  }
 
   @Transactional
   public Map<String, Object> acknowledgeContract(
@@ -1843,7 +1755,7 @@ public class SupplierPortalService {
     contracts.save(contract);
     recordActivity(requireAccount(principal.accountId()), "CONTRACT_ACK",
         "确认中标合同 " + contract.getContractNo(), null);
-    return contractView(contract);
+    return viewMapper.contractView(contract);
   }
 
   private String temporaryPassword(String username) {
@@ -2130,7 +2042,7 @@ public class SupplierPortalService {
     ProcurementContract contract = awarded
         ? contracts.findFirstByInquiryIdAndSupplierIdOrderByCreatedAtDesc(inquiry.getId(), supplierId).orElse(null)
         : null;
-    view.put("contract", contract == null ? null : contractView(contract));
+    view.put("contract", contract == null ? null : viewMapper.contractView(contract));
     view.put("attachments", quote == null ? List.of() : quoteAttachments.findByQuoteIdOrderByCreatedAtDesc(quote.getId())
         .stream().map(this::attachment).toList());
     view.put("clarifications", clarifications.findByInquiryIdAndSupplierIdOrderByAskedAtAsc(inquiry.getId(), supplierId)
@@ -2138,40 +2050,7 @@ public class SupplierPortalService {
     return view;
   }
 
-  private Map<String, Object> contractView(ProcurementContract contract) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", contract.getId());
-    view.put("contractNo", contract.getContractNo());
-    view.put("name", contract.getName());
-    view.put("amount", contract.getAmount());
-    view.put("currency", contract.getCurrency());
-    view.put("status", contract.getStatus());
-    view.put("approvalStatus", contract.getApprovalStatus());
-    view.put("startDate", contract.getStartDate() == null ? "" : contract.getStartDate().toString());
-    view.put("endDate", contract.getEndDate() == null ? "" : contract.getEndDate().toString());
-    view.put("paymentTerms", contract.getPaymentTerms());
-    view.put("sourceType", contract.getSourceType());
-    view.put("remark", contract.getRemark());
-    view.put("orderId", contract.getOrderId());
-    view.put("acknowledged", contract.getAcknowledgedAt() != null);
-    view.put("acknowledgedAt", contract.getAcknowledgedAt());
-    view.put("acknowledgedByName", contract.getAcknowledgedByName());
-    view.put("documents", contract.getOrderId() == null ? List.of()
-        : orderDocuments.findByOrderIdOrderByCreatedAtDesc(contract.getOrderId()).stream()
-            .map(this::orderDocumentView).toList());
-    return view;
-  }
 
-  private Map<String, Object> orderDocumentView(ProcurementOrderDocument document) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", document.getId());
-    view.put("fileName", document.getFileName());
-    view.put("contentType", document.getContentType());
-    view.put("sizeBytes", document.getSizeBytes());
-    view.put("uploadedBy", document.getUploadedBy());
-    view.put("uploadedAt", document.getUploadedAt());
-    return view;
-  }
 
   private Map<String, Object> portalQuote(SupplierQuotation quote, List<SupplierQuotationLine> lines) {
     BigDecimal materialAmount = lines.stream()
@@ -2301,13 +2180,6 @@ public class SupplierPortalService {
         item.getFileName(), item.getContentType(), item.getSizeBytes(), item.getSha256(), item.getCreatedAt());
   }
 
-  private PortalChangeRequestResponse changeView(SupplierChangeRequest item) {
-    return new PortalChangeRequestResponse(item.getId(), item.getChangeType(),
-        item.getProposedName(), item.getProposedCreditCode(), item.getProposedBankName(),
-        item.getProposedBankAccount(), item.getProposedSettlementTerms(), item.getReason(),
-        item.getStatus(), item.getRequestedByName(), item.getReviewedByName(),
-        item.getReviewComment(), item.getReviewedAt(), item.getCreatedAt());
-  }
 
   private static String normalizeCompanyName(String value) {
     if (value == null) return "";

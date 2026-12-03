@@ -80,7 +80,7 @@
         :columns="matchingColumns"
         :loading="loading"
         :pagination="{ pageSize: 8 }"
-        :row-key="(r: any) => r.orderId"
+        row-key="orderId"
         size="middle"
         :scroll="{ x: 1120 }"
       >
@@ -139,7 +139,7 @@
         :columns="p2pColumns"
         :loading="loading"
         :pagination="{ pageSize: 10 }"
-        :row-key="(r: any) => r.id"
+        row-key="id"
         size="middle"
         :scroll="{ x: 980 }"
       >
@@ -217,6 +217,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { message } from "ant-design-vue";
@@ -356,8 +357,8 @@ async function loadData() {
     receipts.value = rcs;
     payables.value = pay;
     matchingItems.value = matching;
-  } catch (e: any) {
-    message.error(e.message || "加载失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "加载失败"));
   } finally {
     loading.value = false;
   }

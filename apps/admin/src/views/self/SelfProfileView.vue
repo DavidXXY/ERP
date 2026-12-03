@@ -66,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { onMounted, ref } from "vue";
 import { message } from "ant-design-vue";
 import ReloadOutlined from "@ant-design/icons-vue/ReloadOutlined";
@@ -96,8 +97,8 @@ async function loadData() {
   loading.value = true;
   try {
     detail.value = await getSelfProfile();
-  } catch (error: any) {
-    message.error(error.message || "加载失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "加载失败"));
   } finally {
     loading.value = false;
   }

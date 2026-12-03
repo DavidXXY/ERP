@@ -79,7 +79,7 @@
         :data-source="suppliers"
         :loading="loading"
         :pagination="{ pageSize: 10 }"
-        :row-key="(r: any) => r.id"
+        row-key="id"
         :scroll="{ x: 1580 }"
         :custom-row="
           (record: Supplier) => ({ onClick: () => openProfile(record) })

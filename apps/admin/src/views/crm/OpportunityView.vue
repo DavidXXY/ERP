@@ -77,19 +77,20 @@
         <a-table
           :row-selection="{
             selectedRowKeys: selectedBatchKeys,
-            onChange: (keys: any) => ((selectedBatchKeys as any).value = keys),
+            onChange: (keys: string[]) => (selectedBatchKeys = keys),
           }"
           :columns="columns"
           :data-source="filteredOpportunities"
           :loading="loading"
-          :row-key="(record: any) => record.id"
+          row-key="id"
           :pagination="{ pageSize: 10 }"
           :scroll="{ x: 1180 }"
           :customRow="
-            (record: any) => ({
-              onClick: (e: any) => {
+            (record: Opportunity) => ({
+              onClick: (e: MouseEvent) => {
+                const target = e.target as HTMLElement | null;
                 if (
-                  e.target?.closest?.(
+                  target?.closest?.(
                     'button,a,.ant-btn,.ant-tag,.ant-popconfirm,.ant-dropdown-trigger,input,select,[role=button]',
                   )
                 )

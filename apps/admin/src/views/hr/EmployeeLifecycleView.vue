@@ -172,6 +172,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, reactive, ref } from "vue";
 import { message, DatePicker } from "ant-design-vue";
 import {
@@ -329,8 +330,8 @@ async function saveLifecycle() {
     createModal.value = false;
     message.success("流程已提交");
     await loadData();
-  } catch (error: any) {
-    message.error(error.message || "提交失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "提交失败"));
   } finally {
     saving.value = false;
   }
@@ -361,8 +362,8 @@ async function confirmApprove() {
     approveModal.value = false;
     message.success(approveAction.value ? "已审批通过" : "已驳回");
     await loadData();
-  } catch (error: any) {
-    message.error(error.message || "操作失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "操作失败"));
   } finally {
     saving.value = false;
   }
@@ -377,8 +378,8 @@ async function loadData() {
     ]);
     data.value = lifecycles;
     employees.value = emps;
-  } catch (error: any) {
-    message.error(error.message || "加载失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "加载失败"));
   } finally {
     loading.value = false;
   }

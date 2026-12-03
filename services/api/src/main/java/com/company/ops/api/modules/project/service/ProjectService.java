@@ -130,6 +130,7 @@ public class ProjectService {
   private final DeleteGovernanceService deleteGovernanceService;
   private final SystemUserRepository userRepository;
   private final SystemNotificationRepository notificationRepository;
+  private final ProjectNotificationService projectNotificationService;
   private final CodeGenerator codeGenerator;
   private final OfficeDocumentService documentService;
   @PersistenceContext
@@ -156,6 +157,7 @@ public class ProjectService {
       DeleteGovernanceService deleteGovernanceService,
       SystemUserRepository userRepository,
       SystemNotificationRepository notificationRepository,
+      ProjectNotificationService projectNotificationService,
       CodeGenerator codeGenerator
   ) {
     this.projectRepository = projectRepository;
@@ -178,6 +180,7 @@ public class ProjectService {
     this.deleteGovernanceService = deleteGovernanceService;
     this.userRepository = userRepository;
     this.notificationRepository = notificationRepository;
+    this.projectNotificationService = projectNotificationService;
     this.codeGenerator = codeGenerator;
   }
 
@@ -816,7 +819,7 @@ public class ProjectService {
 
     parentProject.setContractAmount(amount(frameworkAmount));
     projectRepository.save(parentProject);
-    notifyChildProjectCreated(saved, parentProject, order);
+    projectNotificationService.childProjectCreated(saved, parentProject, order);
     return saved;
   }
 
@@ -859,7 +862,7 @@ public class ProjectService {
     project.setManagerAssignedAt(OffsetDateTime.now());
     project.setManagerAssignmentComment(request.comment());
     Project saved = projectRepository.save(project);
-    notifyManagerChanged(saved, previousManagerId, manager);
+    projectNotificationService.managerChanged(saved, previousManagerId, manager);
 
     if (project.getParentProjectId() == null && Boolean.TRUE.equals(request.syncChildProjects())) {
       for (Project child : projectRepository.findByParentProjectId(project.getId())) {
@@ -872,7 +875,7 @@ public class ProjectService {
         child.setManagerAssignedByName(principal == null ? "system" : principal.displayName());
         child.setManagerAssignedAt(OffsetDateTime.now());
         child.setManagerAssignmentComment("随框架项目 " + project.getCode() + " 同步负责人");
-        notifyManagerChanged(projectRepository.save(child), childPreviousManagerId, manager);
+        projectNotificationService.managerChanged(projectRepository.save(child), childPreviousManagerId, manager);
       }
     }
     return toDetail(saved);
@@ -994,7 +997,7 @@ public class ProjectService {
     if (project.getManagerUserId() != null) recipients.add(project.getManagerUserId());
     if (project.getSalesOwnerUserId() != null) recipients.add(project.getSalesOwnerUserId());
     for (UUID userId : recipients) {
-      saveTargetedProjectNotification(project, userId, title, content,
+      projectNotificationService.saveTargeted(project, userId, title, content,
           "PROJECT_APPROVAL_DECISION:" + project.getId() + ":" + userId + ":" + decision);
     }
   }
@@ -1175,7 +1178,7 @@ public class ProjectService {
     ProjectCloseoutReview saved = closeoutReviewRepository.save(review);
     if (request.decision() == CloseoutReviewStatus.APPROVED) {
       validateCloseout(project);
-      notifyCloseoutReview(project, saved);
+      projectNotificationService.closeoutReviewApproved(project, saved);
     }
     return toCloseoutReview(saved);
   }
@@ -1616,70 +1619,6 @@ public class ProjectService {
     }
   }
 
-  private void notifyChildProjectCreated(Project child, Project parent, ServiceContract order) {
-    Set<UUID> recipients = new LinkedHashSet<>();
-    if (parent.getManagerUserId() != null) {
-      recipients.add(parent.getManagerUserId());
-    } else {
-      userRepository.findEnabledByRoleCode("PROJECT_MANAGER").stream()
-          .map(SystemUser::getId)
-          .filter(java.util.Objects::nonNull)
-          .forEach(recipients::add);
-    }
-    for (UUID userId : recipients) {
-      String dedupKey = "FRAMEWORK_CHILD_PROJECT:" + child.getId() + ":" + userId;
-      if (notificationRepository.existsByDedupKey(dedupKey)) continue;
-      SystemNotification notification = new SystemNotification();
-      notification.setType("PROJECT");
-      notification.setTitle("框架子项目已创建");
-      notification.setContent(parent.getCode() + " / " + child.getCode()
-          + " · " + child.getName() + " · 子订单 " + order.getCode()
-          + " · 请完善立项资料并推进审批");
-      notification.setTargetUserId(userId);
-      notification.setRelatedType("PROJECT");
-      notification.setRelatedId(child.getId());
-      notification.setDedupKey(dedupKey);
-      notification.setRead(false);
-      notificationRepository.save(notification);
-    }
-  }
-
-  private void notifyManagerChanged(Project project, UUID previousManagerId, SystemUser manager) {
-    String eventKey = project.getManagerAssignedAt() == null
-        ? Long.toString(System.currentTimeMillis())
-        : Long.toString(project.getManagerAssignedAt().toInstant().toEpochMilli());
-    saveTargetedProjectNotification(
-        project,
-        manager.getId(),
-        "项目负责人已分配",
-        project.getCode() + " · " + project.getName() + " 已分配给您",
-        "PROJECT_MANAGER_ASSIGNED:" + project.getId() + ":" + manager.getId() + ":" + eventKey);
-    if (previousManagerId != null && !previousManagerId.equals(manager.getId())) {
-      saveTargetedProjectNotification(
-          project,
-          previousManagerId,
-          "项目负责人已变更",
-          project.getCode() + " · " + project.getName() + " 已转交给 " + manager.getDisplayName(),
-          "PROJECT_MANAGER_REMOVED:" + project.getId() + ":" + previousManagerId + ":" + eventKey);
-    }
-  }
-
-  private void saveTargetedProjectNotification(
-      Project project, UUID userId, String title, String content, String dedupKey
-  ) {
-    if (notificationRepository.existsByDedupKey(dedupKey)) return;
-    SystemNotification notification = new SystemNotification();
-    notification.setType("PROJECT");
-    notification.setTitle(title);
-    notification.setContent(content);
-    notification.setTargetUserId(userId);
-    notification.setRelatedType("PROJECT");
-    notification.setRelatedId(project.getId());
-    notification.setDedupKey(dedupKey);
-    notification.setRead(false);
-    notificationRepository.save(notification);
-  }
-
   private void validateParentProject(Project parent, CreateProjectRequest request) {
     if (!parent.getCustomerId().equals(request.customerId())) {
       throw new BusinessException("父项目与子项目客户不一致");
@@ -1751,18 +1690,6 @@ public class ProjectService {
         review.getReviewedBy(),
         review.getReviewedAt()
     );
-  }
-
-  private void notifyCloseoutReview(Project project, ProjectCloseoutReview review) {
-    Set<UUID> recipients = new LinkedHashSet<>();
-    if (project.getManagerUserId() != null) recipients.add(project.getManagerUserId());
-    if (project.getSalesOwnerUserId() != null) recipients.add(project.getSalesOwnerUserId());
-    String content = project.getCode() + " · " + project.getName()
-        + " 结项申请已通过复核，可在质保阶段推进关闭项目";
-    for (UUID userId : recipients) {
-      saveTargetedProjectNotification(project, userId, "结项复核已通过", content,
-          "PROJECT_CLOSEOUT_APPROVED:" + project.getId() + ":" + userId + ":" + review.getId());
-    }
   }
 
   private List<ProjectBudgetItemRequest> budgetItemsFromQuote(UUID quoteId, UUID customerId) {

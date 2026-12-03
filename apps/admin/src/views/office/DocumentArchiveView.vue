@@ -23,7 +23,7 @@
         :data-source="documents"
         :loading="loading"
         :pagination="{ pageSize: 10 }"
-        :row-key="(r: any) => r.id"
+        row-key="id"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'file'"

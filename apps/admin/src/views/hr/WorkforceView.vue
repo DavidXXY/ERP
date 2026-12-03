@@ -121,6 +121,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, reactive, ref } from "vue";
 import dayjs, { type Dayjs } from "dayjs";
 import { message } from "ant-design-vue";
@@ -213,8 +214,8 @@ async function load() {
       listWorkOrders(),
     ]);
     if (canManage.value) assignees.value = await listAssignees();
-  } catch (error: any) {
-    message.error(error.message || "排班考勤加载失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "排班考勤加载失败"));
   } finally {
     loading.value = false;
   }
@@ -244,8 +245,8 @@ async function saveSchedule() {
     scheduleOpen.value = false;
     message.success("排班已保存");
     await load();
-  } catch (error: any) {
-    message.error(error.message || "排班失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "排班失败"));
   } finally {
     saving.value = false;
   }

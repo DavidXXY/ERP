@@ -175,6 +175,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, ref } from "vue";
 import { message } from "ant-design-vue";
 import { ReloadOutlined } from "@ant-design/icons-vue";
@@ -227,8 +228,8 @@ function typeColor(t: string) {
 async function loadData() {
   try {
     analytics.value = await getHrAnalytics();
-  } catch (error: any) {
-    message.error(error.message || "加载失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "加载失败"));
   }
 }
 

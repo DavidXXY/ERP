@@ -236,6 +236,7 @@ import {
   type OfficeApplicationStatus,
   type SealApplication,
 } from "@/api/office";
+import type { OfficeReferences } from "@/api/office";
 import { useAuthStore } from "@/stores/auth";
 import ApprovalCenterView from "@/views/office/ApprovalCenterView.vue";
 
@@ -247,7 +248,12 @@ const createOpen = ref(false);
 const attachmentFiles = ref<UploadFile[]>([]);
 const attachmentError = ref("");
 const items = ref<SealApplication[]>([]);
-const references = reactive({ users: [] } as any);
+const references = reactive<OfficeReferences>({
+  suppliers: [],
+  projects: [],
+  workOrders: [],
+  users: [],
+});
 const formRef = ref();
 const approvalCenterRef = ref<InstanceType<typeof ApprovalCenterView>>();
 const form = reactive({
@@ -302,8 +308,8 @@ const sealTypeOptions = [
 ].map((value) => ({ label: value, value }));
 const userOptions = computed(() =>
   references.users
-    .filter((item: any) => item.enabled)
-    .map((item: any) => ({ label: item.displayName, value: item.id })),
+    .filter((item) => item.enabled)
+    .map((item) => ({ label: item.displayName, value: item.id })),
 );
 
 onMounted(loadData);
@@ -368,7 +374,7 @@ function beforeAttachmentUpload(file: File) {
 }
 function syncApplicant(id: string) {
   form.applicantName =
-    references.users.find((item: any) => item.id === id)?.displayName || "";
+    references.users.find((item) => item.id === id)?.displayName || "";
 }
 function handleTakeOutChange(checked: boolean) {
   if (!checked) form.expectedReturnDate = undefined;

@@ -186,6 +186,7 @@ import {
   type OfficeApplicationStatus,
   type TravelApplication,
 } from "@/api/office";
+import type { OfficeReferences } from "@/api/office";
 import { useAuthStore } from "@/stores/auth";
 import ApprovalCenterView from "@/views/office/ApprovalCenterView.vue";
 
@@ -195,7 +196,12 @@ const loading = ref(false);
 const saving = ref(false);
 const createOpen = ref(false);
 const items = ref<TravelApplication[]>([]);
-const references = reactive({ users: [], projects: [] } as any);
+const references = reactive<OfficeReferences>({
+  suppliers: [],
+  projects: [],
+  workOrders: [],
+  users: [],
+});
 const formRef = ref();
 const approvalCenterRef = ref<InstanceType<typeof ApprovalCenterView>>();
 const form = reactive({
@@ -239,11 +245,11 @@ const transportOptions = ["飞机", "高铁", "火车", "汽车", "自驾", "其
 );
 const userOptions = computed(() =>
   references.users
-    .filter((item: any) => item.enabled)
-    .map((item: any) => ({ label: item.displayName, value: item.id })),
+    .filter((item) => item.enabled)
+    .map((item) => ({ label: item.displayName, value: item.id })),
 );
 const projectOptions = computed(() =>
-  references.projects.map((item: any) => ({
+  references.projects.map((item) => ({
     label: `${item.code} · ${item.name}`,
     value: item.id,
   })),
@@ -297,7 +303,7 @@ function openCreate() {
 }
 function syncApplicant(id: string) {
   form.applicantName =
-    references.users.find((item: any) => item.id === id)?.displayName || "";
+    references.users.find((item) => item.id === id)?.displayName || "";
 }
 function openApproval(record: TravelApplication) {
   approvalCenterRef.value?.openApprovalById(record.approvalRequestId);

@@ -262,6 +262,7 @@ import {
   type ExpenseStatus,
   type ExpenseType,
 } from "@/api/office";
+import type { OfficeReferences } from "@/api/office";
 import { useAuthStore } from "@/stores/auth";
 import ApprovalCenterView from "@/views/office/ApprovalCenterView.vue";
 
@@ -273,7 +274,12 @@ const loading = ref(false);
 const saving = ref(false);
 const paying = ref(false);
 const expenses = ref<Expense[]>([]);
-const references = reactive({ users: [], projects: [], workOrders: [] } as any);
+const references = reactive<OfficeReferences>({
+  suppliers: [],
+  projects: [],
+  workOrders: [],
+  users: [],
+});
 const approvalCenterRef = ref<InstanceType<typeof ApprovalCenterView>>();
 const expenseOpen = ref(false);
 const paymentOpen = ref(false);
@@ -313,17 +319,17 @@ const expenseRules = {
 };
 const userOptions = computed(() =>
   references.users
-    .filter((i: any) => i.enabled)
-    .map((i: any) => ({ label: i.displayName, value: i.id })),
+    .filter((i) => i.enabled)
+    .map((i) => ({ label: i.displayName, value: i.id })),
 );
 const projectOptions = computed(() =>
-  references.projects.map((i: any) => ({
+  references.projects.map((i) => ({
     label: i.code + " · " + i.name,
     value: i.id,
   })),
 );
 const workOrderOptions = computed(() =>
-  references.workOrders.map((i: any) => ({
+  references.workOrders.map((i) => ({
     label: i.code + " · " + i.title,
     value: i.id,
   })),
@@ -374,7 +380,7 @@ function openExpense() {
 }
 function onClaimantChange(id: string) {
   expenseForm.claimantName =
-    references.users.find((i: any) => i.id === id)?.displayName || "";
+    references.users.find((i) => i.id === id)?.displayName || "";
 }
 function newLine(): ExpenseDraftLine {
   return {

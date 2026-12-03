@@ -26,9 +26,9 @@
           pageSize: size,
           total,
           showSizeChanger: true,
-          showTotal: (t: any) => '共 ' + t + ' 条',
+          showTotal: (t: number) => '共 ' + t + ' 条',
         }"
-        :row-key="(r: any) => r.id"
+        row-key="id"
         :scroll="{ x: 1200 }"
         size="small"
         @change="handleTableChange"
@@ -138,6 +138,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { onMounted, ref } from "vue";
 import type { Dayjs } from "dayjs";
 import { message } from "ant-design-vue";
@@ -193,16 +194,19 @@ async function loadData() {
     });
     auditLogs.value = result.content;
     total.value = result.totalElements;
-  } catch (e: any) {
-    message.error(e.message || "加载审计日志失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "加载审计日志失败"));
   } finally {
     loading.value = false;
   }
 }
 
-function handleTableChange(pagination: any) {
-  page.value = pagination.current - 1;
-  size.value = pagination.pageSize;
+function handleTableChange(pagination: {
+  current?: number;
+  pageSize?: number;
+}) {
+  page.value = (pagination.current ?? 1) - 1;
+  size.value = pagination.pageSize ?? 20;
   loadData();
 }
 

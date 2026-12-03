@@ -97,6 +97,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, defineAsyncComponent, onMounted, ref } from "vue";
 import { message } from "ant-design-vue";
 import { DownloadOutlined, InboxOutlined } from "@ant-design/icons-vue";
@@ -130,8 +131,8 @@ async function exportData() {
   try {
     const { exportEmployeesExcel } = await import("@/api/hr");
     await exportEmployeesExcel();
-  } catch (error: any) {
-    message.error(error.message || "导出失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "导出失败"));
   }
 }
 
@@ -139,8 +140,8 @@ async function downloadTemplate() {
   try {
     const { downloadImportTemplate } = await import("@/api/hr");
     await downloadImportTemplate();
-  } catch (error: any) {
-    message.error(error.message || "下载失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "下载失败"));
   }
 }
 
@@ -160,8 +161,8 @@ async function doImport() {
       `导入完成：成功 ${importResult.success} 条，失败 ${importResult.fail} 条`,
     );
     await loadMetrics();
-  } catch (error: any) {
-    message.error(error.message || "导入失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "导入失败"));
   }
 }
 

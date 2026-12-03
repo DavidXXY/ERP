@@ -19,6 +19,7 @@ import {
   approvalStatusLabel,
 } from "../approvalStatusMeta";
 import { approvalTypeLabel, formatMoney } from "../approvalFormat";
+import type { ContractChangeResponse } from "@/api/crm";
 import type { MergedApprovalItem } from "../approvalItemTypes";
 
 export interface ApprovalCenterFilters {
@@ -39,7 +40,11 @@ export function useApprovalCenter(filters: ApprovalCenterFilters) {
   // CRM approval data
   const pendingQuotes = ref<QuotePlan[]>([]);
   const pendingContracts = ref<ServiceContract[]>([]);
-  const pendingChanges = ref<any[]>([]);
+  type PendingContractChange = ContractChangeResponse & {
+    contractCode?: string;
+    title?: string;
+  };
+  const pendingChanges = ref<PendingContractChange[]>([]);
 
   const userOptions = computed(() =>
     users.value
@@ -318,14 +323,14 @@ export function useApprovalCenter(filters: ApprovalCenterFilters) {
           return;
         }
         const contracts = allContracts;
-        const allChanges: any[] = [];
+        const allChanges: PendingContractChange[] = [];
         for (const c of contracts) {
           try {
             const changes = await listContractChanges(c.id);
             allChanges.push(
               ...changes
-                .filter((ch: any) => ch.status === "PENDING")
-                .map((ch: any) => ({
+                .filter((ch) => ch.status === "PENDING")
+                .map((ch) => ({
                   ...ch,
                   contractId: c.id,
                   contractCode: c.code,
@@ -384,7 +389,8 @@ export function useApprovalCenter(filters: ApprovalCenterFilters) {
     return ["-"];
   }
 
-  function parseChangeData(record: any) {
+  type ChangeLike = { changeData?: string; title?: string };
+  function parseChangeData(record: ChangeLike): Record<string, unknown> {
     try {
       return record.changeData ? JSON.parse(record.changeData) : {};
     } catch {
@@ -392,14 +398,14 @@ export function useApprovalCenter(filters: ApprovalCenterFilters) {
     }
   }
 
-  function changeTypeLabel(record: any) {
+  function changeTypeLabel(record: ChangeLike) {
     const data = parseChangeData(record);
     if (data.type === "SIGNED_DOC_APPROVAL") return "双方盖章件审批";
     if (data.type === "RECEIVABLE_UPDATE") return "应收计划变更";
     return "合同信息变更";
   }
 
-  function changeSummary(record: any) {
+  function changeSummary(record: ChangeLike) {
     const data = parseChangeData(record);
     if (data.type === "SIGNED_DOC_APPROVAL")
       return "审批双方盖章件，通过后合同生效并自动创建项目";
@@ -409,8 +415,8 @@ export function useApprovalCenter(filters: ApprovalCenterFilters) {
           data.amount != null
             ? `应收金额（含税，元）改为 ${formatMoney(Number(data.amount))}`
             : "",
-          data.dueDate ? `到期日改为 ${data.dueDate}` : "",
-          data.sourceNo ? `来源单号改为 ${data.sourceNo}` : "",
+          data.dueDate ? `到期日改为 ${String(data.dueDate)}` : "",
+          data.sourceNo ? `来源单号改为 ${String(data.sourceNo)}` : "",
         ]
           .filter(Boolean)
           .join("；") || "应收计划信息变更"
@@ -430,7 +436,7 @@ export function useApprovalCenter(filters: ApprovalCenterFilters) {
         .filter(([key]) => key !== "type")
         .map(
           ([key, value]) =>
-            `${labels[key] || key}：${key === "amount" ? formatMoney(Number(value)) : value}`,
+            `${labels[key] || key}：${key === "amount" ? formatMoney(Number(value)) : String(value)}`,
         )
         .join("；") ||
       record.changeData ||
@@ -438,7 +444,7 @@ export function useApprovalCenter(filters: ApprovalCenterFilters) {
     );
   }
 
-  function changeAmount(record: any) {
+  function changeAmount(record: ChangeLike) {
     const data = parseChangeData(record);
     return data.amount != null ? Number(data.amount) : 0;
   }

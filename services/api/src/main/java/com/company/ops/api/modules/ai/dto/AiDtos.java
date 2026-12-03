@@ -43,4 +43,36 @@ public final class AiDtos {
       List<String> warnings,
       long latencyMs,
       OffsetDateTime invokedAt) {}
+
+  public record PurchaseDraftRequest(String text) {}
+
+  public record PurchaseDraftResponse(
+      String scene,
+      String model,
+      Map<String, Object> data,
+      List<String> warnings,
+      long latencyMs,
+      OffsetDateTime invokedAt) {}
+
+  public record KnowledgeIngestRequest(
+      String title, String content, String sourceType, String sourceNo, String tags) {}
+
+  public record KnowledgeItem(
+      UUID id,
+      String title,
+      String sourceType,
+      String sourceNo,
+      String tags,
+      OffsetDateTime createdAt) {}
+
+  public record KnowledgeAskRequest(String question) {}
+
+  public record KnowledgeSource(UUID id, String title, String sourceType) {}
+
+  public record KnowledgeAskResponse(
+      String answer,
+      List<KnowledgeSource> sources,
+      double confidence,
+      List<String> warnings,
+      String model) {}
 }

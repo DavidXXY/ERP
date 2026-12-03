@@ -1,0 +1,1 @@
+-- Table is created by Hibernate ddl-auto=update in H2 tests.

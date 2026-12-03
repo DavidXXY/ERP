@@ -13,7 +13,7 @@
         :data-source="payables"
         :loading="loading"
         :pagination="{ pageSize: 10 }"
-        :row-key="(r: any) => r.id"
+        row-key="id"
         :scroll="{ x: 1100 }"
       >
         <template #bodyCell="{ column, record }">
@@ -183,6 +183,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { message } from "ant-design-vue";
@@ -277,7 +278,7 @@ async function submitPayment() {
     message.success("付款申请已提交财务审批");
     await loadData();
   } catch (error) {
-    message.error(error instanceof Error ? error.message : "付款申请失败");
+    message.error(error instanceof Error ? errorText(error) : "付款申请失败");
   } finally {
     submitting.value = false;
   }
@@ -300,8 +301,8 @@ async function loadData() {
     ]);
     payables.value = payableRows.content;
     applications.value = applicationRows;
-  } catch (e: any) {
-    message.error(e.message || "加载失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "加载失败"));
   } finally {
     loading.value = false;
   }

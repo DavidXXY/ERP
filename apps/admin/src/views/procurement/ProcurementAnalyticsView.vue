@@ -199,6 +199,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { message } from "ant-design-vue";
@@ -366,8 +367,8 @@ async function loadData() {
     orders.value = orderData.content;
     requests.value = requestData.content;
     suppliers.value = supplierData.content;
-  } catch (e: any) {
-    message.error(e.message || "加载失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "加载失败"));
   } finally {
     loading.value = false;
   }

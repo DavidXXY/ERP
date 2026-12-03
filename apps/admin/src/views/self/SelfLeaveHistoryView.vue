@@ -77,6 +77,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, ref } from "vue";
 import { PlusOutlined } from "@ant-design/icons-vue";
 import { getSelfLeaves, type LeaveRecord } from "@/api/hr";
@@ -177,8 +178,8 @@ onMounted(async () => {
   loading.value = true;
   try {
     data.value = await getSelfLeaves();
-  } catch (error: any) {
-    message.error(error.message || "加载失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "加载失败"));
   } finally {
     loading.value = false;
   }

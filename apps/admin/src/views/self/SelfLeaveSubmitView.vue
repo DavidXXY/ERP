@@ -92,6 +92,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { message, DatePicker } from "ant-design-vue";
@@ -173,8 +174,8 @@ async function submitLeave() {
     await createSelfLeave(form);
     message.success("请假申请已提交");
     router.push("/self/leaves");
-  } catch (error: any) {
-    message.error(error.message || "提交失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "提交失败"));
   } finally {
     saving.value = false;
   }

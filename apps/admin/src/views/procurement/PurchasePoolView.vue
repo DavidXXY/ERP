@@ -102,11 +102,7 @@
             >
           </template>
           <template v-else-if="column.key === 'responsible'">
-            {{
-              [...new Set(record.items.map((item: any) => item.requesterName))]
-                .filter(Boolean)
-                .join("、") || "-"
-            }}
+            {{ responsibleNames(record) }}
           </template>
           <template v-else-if="column.key === 'quantity'">
             <strong>{{ formatQuantity(record.totalRemainingQuantity) }}</strong>
@@ -296,6 +292,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { message } from "ant-design-vue";
@@ -432,8 +429,8 @@ async function loadData() {
   loading.value = true;
   try {
     Object.assign(pool, await listProcurementPurchasePool());
-  } catch (error: any) {
-    message.error(error.message || "待采购清单加载失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "待采购清单加载失败"));
   } finally {
     loading.value = false;
   }
@@ -499,8 +496,8 @@ async function handleCreateInquiry() {
     selectedGroupKeys.value = [];
     selectedRequestIds.value = [];
     await loadData();
-  } catch (error: any) {
-    message.error(error.message || "集中询价创建失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "集中询价创建失败"));
   } finally {
     saving.value = false;
   }
@@ -540,6 +537,15 @@ function formatQuantity(value: number) {
   return new Intl.NumberFormat("zh-CN", {
     maximumFractionDigits: 2,
   }).format(value || 0);
+}
+function responsibleNames(record: {
+  items?: Array<{ requesterName?: string }>;
+}) {
+  return (
+    [...new Set((record.items || []).map((item) => item.requesterName))]
+      .filter(Boolean)
+      .join("、") || "-"
+  );
 }
 </script>
 

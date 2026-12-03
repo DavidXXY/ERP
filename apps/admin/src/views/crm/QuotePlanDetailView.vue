@@ -361,7 +361,7 @@
               :data-source="relatedReceivables"
               :columns="receivableMiniColumns"
               :pagination="false"
-              :row-key="(r: any) => r.id"
+              row-key="id"
               style="margin-top: 12px"
             >
               <template #bodyCell="{ column, record }">

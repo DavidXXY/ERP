@@ -129,8 +129,6 @@ public class OfficeService {
   private final TravelApplicationRepository travelRepository;
   private final SealApplicationRepository sealRepository;
   private final DocumentFileRepository documentRepository;
-  private final SystemNotificationRepository notificationRepository;
-  private final SystemNotificationReadRepository notificationReadRepository;
   private final SupplierRepository supplierRepository;
   private final PurchaseRequestRepository purchaseRequestRepository;
   private final ProjectRepository projectRepository;
@@ -146,25 +144,25 @@ public class OfficeService {
   private final DeleteGovernanceService deleteGovernanceService;
   private final OfficeDocumentService documentService;
   private final ReportHoursService reportHoursService;
+  private final OfficeNotificationService notificationService;
   @PersistenceContext
   private EntityManager entityManager;
 
   public OfficeService(ApprovalRequestRepository approvalRepository, ApprovalActionRepository actionRepository, ApprovalRuntimeNodeRepository runtimeNodeRepository,
                        ExpenseClaimRepository expenseRepository, ExpenseClaimLineRepository expenseLineRepository, OutsourceOrderRepository outsourceRepository,
                        TravelApplicationRepository travelRepository, SealApplicationRepository sealRepository,
-                       DocumentFileRepository documentRepository, SystemNotificationRepository notificationRepository,
-                       SystemNotificationReadRepository notificationReadRepository,
+                       DocumentFileRepository documentRepository,
 	                       SupplierRepository supplierRepository, CustomerRepository customerRepository, PurchaseRequestRepository purchaseRequestRepository,
 	                       ProjectRepository projectRepository, WorkOrderRepository workOrderRepository,
 	                       ProjectService projectService, SystemUserRepository userRepository, SystemRoleRepository roleRepository, SystemOrganizationRepository organizationRepository, LedgerService ledgerService, SystemAuditLogRepository auditLogRepository, ApprovalFlowSecurity approvalFlowSecurity,
 	                       DeleteGovernanceService deleteGovernanceService,
                        OfficeDocumentService documentService,
-                       ReportHoursService reportHoursService) {
+                       ReportHoursService reportHoursService,
+                       OfficeNotificationService notificationService) {
     this.approvalRepository = approvalRepository; this.actionRepository = actionRepository; this.runtimeNodeRepository = runtimeNodeRepository;
     this.expenseRepository = expenseRepository; this.expenseLineRepository = expenseLineRepository; this.outsourceRepository = outsourceRepository;
     this.travelRepository = travelRepository; this.sealRepository = sealRepository;
-    this.documentRepository = documentRepository; this.notificationRepository = notificationRepository;
-    this.notificationReadRepository = notificationReadRepository;
+    this.documentRepository = documentRepository;
     this.supplierRepository = supplierRepository; this.customerRepository = customerRepository;
     this.purchaseRequestRepository = purchaseRequestRepository;
     this.projectRepository = projectRepository; this.workOrderRepository = workOrderRepository;
@@ -175,6 +173,7 @@ public class OfficeService {
 	    this.deleteGovernanceService = deleteGovernanceService;
     this.documentService = documentService;
     this.reportHoursService = reportHoursService;
+    this.notificationService = notificationService;
 	  }
 
   @Transactional(readOnly = true)
@@ -188,7 +187,7 @@ public class OfficeService {
         expenses.stream().filter(item -> item.getStatus() == ExpenseStatus.APPROVED || item.getStatus() == ExpenseStatus.PAID).map(ExpenseClaim::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add),
         outsourcing.stream().filter(item -> item.getStatus() != OutsourceStatus.COMPLETED && item.getStatus() != OutsourceStatus.SETTLED && item.getStatus() != OutsourceStatus.REJECTED).count(),
         outsourcing.stream().map(OutsourceOrder::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add),
-        getUnreadNotificationCount(), documentRepository.count()
+        notificationService.getUnreadNotificationCount(), documentRepository.count()
     );
   }
 
@@ -295,7 +294,7 @@ public class OfficeService {
   public ApprovalResponse createApproval(CreateApprovalRequest request) {
     ApprovalRequest saved = createApprovalEntity(request.code(), request.approvalType(), request.title(), request.sourceNo(), request.amount(), currentActorName(), request.content(),
         request.departmentName(), request.businessType(), request.projectCode(), request.supplierRisk(), request.customerLevel());
-    notify("APPROVAL", "新的审批待办", saved.getTitle(), "APPROVAL", saved.getId());
+    notificationService.notify("APPROVAL", "新的审批待办", saved.getTitle(), "APPROVAL", saved.getId());
     return toApproval(saved);
   }
 
@@ -342,7 +341,7 @@ public class OfficeService {
     if (saved.getApprovalType() == ApprovalType.PURCHASE) processPurchaseSource(saved);
     if ("DELETE".equals(saved.getBusinessType())) processDeleteApproval(saved);
     if (saved.getApprovalType() == ApprovalType.OTHER) reportHoursService.onApprovalProcessed(saved);
-    notify("APPROVAL_RESULT", "审批结果：" + saved.getTitle(), request.decision() == ApprovalStatus.APPROVED ? "审批已通过" : "审批已驳回", "APPROVAL", saved.getId());
+    notificationService.notify("APPROVAL_RESULT", "审批结果：" + saved.getTitle(), request.decision() == ApprovalStatus.APPROVED ? "审批已通过" : "审批已驳回", "APPROVAL", saved.getId());
     return toApproval(saved);
   }
 
@@ -367,7 +366,7 @@ public class OfficeService {
     approval.setCurrentApproverName(target.getDisplayName());
     ApprovalRequest saved = approvalRepository.save(approval);
     saveRuntimeAction(saved.getId(), "TRANSFER", request.comment(), saved.getCurrentStep() == null ? 1 : saved.getCurrentStep());
-    notify("APPROVAL", "审批已转交", saved.getTitle() + " 转交给 " + target.getDisplayName(), "APPROVAL", saved.getId());
+    notificationService.notify("APPROVAL", "审批已转交", saved.getTitle() + " 转交给 " + target.getDisplayName(), "APPROVAL", saved.getId());
     return toApproval(saved);
   }
 
@@ -401,7 +400,7 @@ public class OfficeService {
     approval.setCurrentApproverName(currentRuntimeApproverNames(id, approval.getCurrentStep()));
     ApprovalRequest saved = approvalRepository.save(approval);
     saveRuntimeAction(saved.getId(), "ADD_SIGN", request.comment(), saved.getCurrentStep() == null ? 1 : saved.getCurrentStep());
-    notify("APPROVAL", "审批已加签", saved.getTitle() + " 加签给 " + target.getDisplayName(), "APPROVAL", saved.getId());
+    notificationService.notify("APPROVAL", "审批已加签", saved.getTitle() + " 加签给 " + target.getDisplayName(), "APPROVAL", saved.getId());
     return toApproval(saved);
   }
 
@@ -423,7 +422,7 @@ public class OfficeService {
     if (saved.getApprovalType() == ApprovalType.TRAVEL) processTravelSource(saved);
     if (saved.getApprovalType() == ApprovalType.SEAL) processSealSource(saved);
     if (saved.getApprovalType() == ApprovalType.PURCHASE) processPurchaseSource(saved);
-    notify("APPROVAL_RESULT", "审批已撤回：" + saved.getTitle(), request.comment(), "APPROVAL", saved.getId());
+    notificationService.notify("APPROVAL_RESULT", "审批已撤回：" + saved.getTitle(), request.comment(), "APPROVAL", saved.getId());
     return toApproval(saved);
   }
 
@@ -441,7 +440,7 @@ public class OfficeService {
     approval.setCurrentApproverName(currentRuntimeApproverNames(id, targetStep));
     ApprovalRequest saved = approvalRepository.save(approval);
     saveRuntimeAction(id, "RETURN", request.comment(), targetStep);
-    notify("APPROVAL", "审批已退回", saved.getTitle() + " 退回到第 " + targetStep + " 步", "APPROVAL", saved.getId());
+    notificationService.notify("APPROVAL", "审批已退回", saved.getTitle() + " 退回到第 " + targetStep + " 步", "APPROVAL", saved.getId());
     return toApproval(saved);
   }
 
@@ -490,7 +489,7 @@ public class OfficeService {
         sealRepository.save(item);
       });
     }
-    notify("APPROVAL", "审批重新提交", saved.getTitle(), "APPROVAL", saved.getId());
+    notificationService.notify("APPROVAL", "审批重新提交", saved.getTitle(), "APPROVAL", saved.getId());
     return toApproval(saved);
   }
 
@@ -529,7 +528,7 @@ public class OfficeService {
         null, firstLine.expenseType().name(), project == null ? null : project.getCode(), null, null);
     saved.setApprovalRequestId(approval.getId()); expenseRepository.save(saved);
     if (approval.getStatus() == ApprovalStatus.APPROVED) processExpenseSource(approval);
-    notify("APPROVAL", "费用报销待审批", request.code() + " · " + actorName, "EXPENSE", saved.getId());
+    notificationService.notify("APPROVAL", "费用报销待审批", request.code() + " · " + actorName, "EXPENSE", saved.getId());
     return toExpense(saved, project, order, savedLines);
   }
 
@@ -552,7 +551,7 @@ public class OfficeService {
     expense.setPaidByName(currentActorName());
     expense.setPaidAt(OffsetDateTime.now());
     ExpenseClaim saved = expenseRepository.save(expense);
-    notify("EXPENSE_PAID", "费用报销已付款", saved.getCode() + " · " + saved.getClaimantName(), "EXPENSE", saved.getId());
+    notificationService.notify("EXPENSE_PAID", "费用报销已付款", saved.getCode() + " · " + saved.getClaimantName(), "EXPENSE", saved.getId());
     Project project = saved.getProjectId() == null ? null : projectRepository.findById(saved.getProjectId()).orElse(null);
     WorkOrder order = saved.getWorkOrderId() == null ? null : workOrderRepository.findById(saved.getWorkOrderId()).orElse(null);
     return toExpense(saved, project, order,
@@ -582,7 +581,7 @@ public class OfficeService {
         null, request.serviceType(), project == null ? null : project.getCode(), supplier.getRiskStatus() == null ? null : supplier.getRiskStatus().name(), null);
     saved.setApprovalRequestId(approval.getId()); outsourceRepository.save(saved);
     if (approval.getStatus() == ApprovalStatus.APPROVED) processOutsourceSource(approval);
-    notify("APPROVAL", "外包服务待审批", request.code() + " · " + supplier.getName(), "OUTSOURCE", saved.getId());
+    notificationService.notify("APPROVAL", "外包服务待审批", request.code() + " · " + supplier.getName(), "OUTSOURCE", saved.getId());
     return toOutsource(saved, supplier, project, order);
   }
 
@@ -604,7 +603,7 @@ public class OfficeService {
     Supplier supplier = supplierRepository.findById(saved.getSupplierId()).orElse(null);
     Project project = saved.getProjectId() == null ? null : projectRepository.findById(saved.getProjectId()).orElse(null);
     WorkOrder order = saved.getWorkOrderId() == null ? null : workOrderRepository.findById(saved.getWorkOrderId()).orElse(null);
-    notify("OUTSOURCE", "外包服务已验收", saved.getCode(), "OUTSOURCE", saved.getId());
+    notificationService.notify("OUTSOURCE", "外包服务已验收", saved.getCode(), "OUTSOURCE", saved.getId());
     return toOutsource(saved, supplier, project, order);
   }
 
@@ -639,7 +638,7 @@ public class OfficeService {
     saved.setApprovalRequestId(approval.getId());
     travelRepository.save(saved);
     if (approval.getStatus() == ApprovalStatus.APPROVED) processTravelSource(approval);
-    notify("APPROVAL", "出差申请待审批", request.code() + " · " + actorName + " · " + request.destination(), "TRAVEL", saved.getId());
+    notificationService.notify("APPROVAL", "出差申请待审批", request.code() + " · " + actorName + " · " + request.destination(), "TRAVEL", saved.getId());
     return toTravel(saved, project);
   }
 
@@ -677,7 +676,7 @@ public class OfficeService {
     saved.setApprovalRequestId(approval.getId());
     sealRepository.save(saved);
     if (approval.getStatus() == ApprovalStatus.APPROVED) processSealSource(approval);
-    notify("APPROVAL", "用印申请待审批", request.code() + " · " + actorName + " · " + request.documentName(), "SEAL", saved.getId());
+    notificationService.notify("APPROVAL", "用印申请待审批", request.code() + " · " + actorName + " · " + request.documentName(), "SEAL", saved.getId());
     return toSeal(saved);
   }
 
@@ -689,49 +688,13 @@ public class OfficeService {
     item.setReturnedAt(OffsetDateTime.now());
     item.setStatus(OfficeApplicationStatus.COMPLETED);
     SealApplication saved = sealRepository.save(item);
-    notify("SEAL", "外带印章已归还", saved.getCode() + " · " + saved.getDocumentName(), "SEAL", saved.getId());
+    notificationService.notify("SEAL", "外带印章已归还", saved.getCode() + " · " + saved.getDocumentName(), "SEAL", saved.getId());
     return toSeal(saved);
   }
 
   @Transactional(readOnly = true)
   public List<SupplierOption> suppliers() { return supplierRepository.findAllByOrderByCreatedAtDesc().stream().map(item -> new SupplierOption(item.getId(), item.getCode(), item.getName())).toList(); }
 
-
-  @Transactional(readOnly = true)
-  public List<NotificationResponse> notifications() {
-    UUID currentUserId = approvalFlowSecurity.currentUserId();
-    if (currentUserId == null) return List.of();
-    List<SystemNotification> visible = notificationRepository.findVisibleForUser(currentUserId);
-    if (visible.isEmpty()) return List.of();
-    Map<UUID, SystemNotificationRead> reads = notificationReadRepository
-        .findByUserIdAndNotificationIdIn(currentUserId, visible.stream().map(SystemNotification::getId).toList())
-        .stream().collect(Collectors.toMap(SystemNotificationRead::getNotificationId, Function.identity()));
-    return visible.stream().map(item -> toNotification(item, reads.get(item.getId()))).toList();
-  }
-
-  @Transactional(readOnly = true)
-  public Page<NotificationResponse> notifications(Pageable pageable) {
-    UUID currentUserId = approvalFlowSecurity.currentUserId();
-    if (currentUserId == null) return Page.empty(pageable);
-    Page<SystemNotification> visible = notificationRepository.findVisibleForUser(currentUserId, pageable);
-    if (visible.isEmpty()) return visible.map(item -> toNotification(item, null));
-    Map<UUID, SystemNotificationRead> reads = notificationReadRepository
-        .findByUserIdAndNotificationIdIn(currentUserId, visible.stream().map(SystemNotification::getId).toList())
-        .stream().collect(Collectors.toMap(SystemNotificationRead::getNotificationId, Function.identity()));
-    return visible.map(item -> toNotification(item, reads.get(item.getId())));
-  }
-  @Transactional
-  public NotificationResponse readNotification(UUID id) {
-    SystemNotification item = notificationRepository.findById(id).orElseThrow(() -> new BusinessException("消息不存在"));
-    UUID currentUserId = approvalFlowSecurity.currentUserId();
-    if (item.getTargetUserId() != null && !item.getTargetUserId().equals(currentUserId)) throw new AccessDeniedException("无权查看该消息");
-    SystemNotificationRead receipt = notificationReadRepository
-        .findByNotificationIdAndUserId(id, currentUserId)
-        .orElseGet(SystemNotificationRead::new);
-    receipt.setNotificationId(id); receipt.setUserId(currentUserId); receipt.setReadAt(OffsetDateTime.now());
-    return toNotification(item, notificationReadRepository.save(receipt));
-  }
-  @Transactional(readOnly = true)
 
   private ApprovalRequest createApprovalEntity(String code, ApprovalType type, String title, String sourceNo, BigDecimal amount, String applicant, String content,
       String departmentName, String businessType, String projectCode, String supplierRisk, String customerLevel) {
@@ -1171,18 +1134,6 @@ public class OfficeService {
     }
   }
 
-  public int getUnreadNotificationCount() {
-    UUID currentUserId = approvalFlowSecurity.currentUserId();
-    return currentUserId == null ? 0 : Math.toIntExact(notificationReadRepository.countUnreadForUser(currentUserId));
-  }
-
-  public int refreshNotifications() {
-    long count = approvalRepository.findAll().stream()
-        .filter(a -> a.getStatus() == com.company.ops.api.modules.office.domain.ApprovalStatus.PENDING)
-        .count();
-    return (int) count;
-  }
-
   @Transactional
   public int scanApprovalSla() {
     OffsetDateTime now = OffsetDateTime.now();
@@ -1191,7 +1142,7 @@ public class OfficeService {
     for (ApprovalRuntimeNode node : overdue) {
       if (node.getRemindedAt() == null) {
         approvalRepository.findById(node.getApprovalId()).ifPresent(approval ->
-            notify("APPROVAL_SLA", "审批临近/已超时", approval.getTitle() + " 当前节点：" + node.getAssigneeName(), "APPROVAL", approval.getId()));
+            notificationService.notify("APPROVAL_SLA", "审批临近/已超时", approval.getTitle() + " 当前节点：" + node.getAssigneeName(), "APPROVAL", approval.getId()));
         node.setRemindedAt(now);
         touched++;
       }
@@ -1207,7 +1158,7 @@ public class OfficeService {
             approval.setCurrentApproverName(currentRuntimeApproverNames(approval.getId(), approval.getCurrentStep()));
             approval.setMatchedRuleText((approval.getMatchedRuleText() == null ? "" : approval.getMatchedRuleText()) + " · 已升级至" + role.getName());
             approvalRepository.save(approval);
-            notify("APPROVAL_ESCALATED", "审批已超时升级", approval.getTitle() + " 升级至 " + role.getName(), "APPROVAL", approval.getId());
+            notificationService.notify("APPROVAL_ESCALATED", "审批已超时升级", approval.getTitle() + " 升级至 " + role.getName(), "APPROVAL", approval.getId());
           });
         });
         touched++;
@@ -1248,61 +1199,6 @@ public class OfficeService {
   }
 
 
-  private void notify(String type, String title, String content, String relatedType, UUID relatedId) {
-    Set<UUID> recipients = notificationRecipients(relatedType, relatedId);
-    if (recipients.isEmpty()) return;
-    notificationRepository.saveAll(recipients.stream()
-        .map(userId -> notification(type, title, content, relatedType, relatedId, userId)).toList());
-  }
-
-  private SystemNotification notification(String type, String title, String content,
-      String relatedType, UUID relatedId, UUID userId) {
-    SystemNotification item = new SystemNotification(); item.setType(type); item.setTitle(title); item.setContent(content);
-    item.setRelatedType(relatedType); item.setRelatedId(relatedId); item.setTargetUserId(userId); item.setRead(false);
-    return item;
-  }
-
-  private Set<UUID> notificationRecipients(String relatedType, UUID relatedId) {
-    Set<UUID> recipients = new LinkedHashSet<>();
-    if (relatedId == null) return recipients;
-    switch (relatedType == null ? "" : relatedType) {
-      case "APPROVAL" -> addApprovalRecipients(relatedId, recipients);
-      case "EXPENSE" -> expenseRepository.findById(relatedId).ifPresent(item -> {
-        if (item.getClaimantId() != null) recipients.add(item.getClaimantId());
-        if (item.getApprovalRequestId() != null) addApprovalRecipients(item.getApprovalRequestId(), recipients);
-      });
-      case "OUTSOURCE" -> outsourceRepository.findById(relatedId).ifPresent(item -> {
-        if (item.getApprovalRequestId() != null) addApprovalRecipients(item.getApprovalRequestId(), recipients);
-      });
-      case "TRAVEL" -> travelRepository.findById(relatedId).ifPresent(item -> {
-        recipients.add(item.getApplicantId());
-        if (item.getApprovalRequestId() != null) addApprovalRecipients(item.getApprovalRequestId(), recipients);
-      });
-      case "SEAL" -> sealRepository.findById(relatedId).ifPresent(item -> {
-        recipients.add(item.getApplicantId());
-        if (item.getApprovalRequestId() != null) addApprovalRecipients(item.getApprovalRequestId(), recipients);
-      });
-      default -> { }
-    }
-    recipients.remove(null);
-    return recipients;
-  }
-
-  private void addApprovalRecipients(UUID approvalId, Set<UUID> recipients) {
-    approvalRepository.findById(approvalId).ifPresent(approval -> {
-      if (approval.getApplicantUserId() != null) recipients.add(approval.getApplicantUserId());
-      if (approval.getDelegatedUserId() != null) recipients.add(approval.getDelegatedUserId());
-    });
-    runtimeNodeRepository.findByApprovalIdAndNodeStatusOrderByStepNoAscCreatedAtAsc(approvalId, "PENDING")
-        .forEach(node -> {
-          if ("USER".equals(node.getAssigneeType()) && node.getAssigneeId() != null) {
-            recipients.add(node.getAssigneeId());
-          } else if ("ROLE".equals(node.getAssigneeType()) && node.getAssigneeId() != null) {
-            roleRepository.findById(node.getAssigneeId()).ifPresent(role -> userRepository
-                .findEnabledByRoleCode(role.getCode()).forEach(user -> recipients.add(user.getId())));
-          }
-        });
-  }
   private List<CreateExpenseLineRequest> normalizeExpenseLines(CreateExpenseRequest request) {
     List<CreateExpenseLineRequest> lines = request.lines() == null ? List.of() : request.lines().stream()
         .filter(line -> line != null && line.amount() != null && line.expenseType() != null && line.expenseDate() != null && line.description() != null && !line.description().isBlank())
@@ -1410,11 +1306,6 @@ public class OfficeService {
   }
   private DocumentResponse toDocument(DocumentFile item) { return new DocumentResponse(item.getId(), item.getBizType(), item.getBizId(), item.getFileName(), item.getContentType(), item.getSizeBytes(), item.getUploadedBy(), item.getCreatedAt()); }
 
-  private NotificationResponse toNotification(SystemNotification item, SystemNotificationRead receipt) {
-    return new NotificationResponse(item.getId(), item.getType(), item.getTitle(), item.getContent(),
-        item.getRelatedType(), item.getRelatedId(), receipt != null,
-        receipt == null ? null : receipt.getReadAt(), item.getCreatedAt());
-  }
   private BigDecimal amount(BigDecimal value) { return value == null ? BigDecimal.ZERO : value; }
   private boolean isTravelExpense(ExpenseType type) { return type == ExpenseType.TRAVEL || type == ExpenseType.TRANSPORT || type == ExpenseType.ACCOMMODATION; }
   private String expenseAccount(ExpenseType type) { return type == ExpenseType.TOOL ? "6602" : "6601"; }

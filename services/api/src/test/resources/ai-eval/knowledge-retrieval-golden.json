@@ -1,0 +1,7 @@
+[
+  {"question": "盘点差异应该在什么时候过账？", "expectedTitle": "库存盘点制度"},
+  {"question": "出差住宿费按什么标准报销？", "expectedTitle": "差旅报销制度"},
+  {"question": "供应商发票和入库单不一致怎么处理？", "expectedTitle": "采购三单匹配规则"},
+  {"question": "销售退货什么时候冲减收入？", "expectedTitle": "销售退货与收入冲减"},
+  {"question": "固定资产折旧从哪个月开始计提？", "expectedTitle": "固定资产折旧规则"}
+]

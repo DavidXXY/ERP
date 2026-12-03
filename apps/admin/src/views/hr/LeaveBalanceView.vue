@@ -244,6 +244,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, reactive, ref } from "vue";
 import { message } from "ant-design-vue";
 import {
@@ -410,8 +411,8 @@ async function saveBalance() {
     formModal.value = false;
     message.success("额度已保存");
     await loadData();
-  } catch (error: any) {
-    message.error(error.message || "保存失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "保存失败"));
   } finally {
     saving.value = false;
   }
@@ -423,8 +424,8 @@ async function initBalancesItem(employeeId: string) {
     await initLeaveBalances(employeeId);
     message.success("额度已初始化");
     await loadData();
-  } catch (error: any) {
-    message.error(error.message || "初始化失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "初始化失败"));
   } finally {
     saving.value = false;
   }
@@ -445,8 +446,8 @@ async function batchInit() {
     batchModal.value = false;
     message.success(`已为 ${batchSelected.value.length} 名员工初始化额度`);
     await loadData();
-  } catch (error: any) {
-    message.error(error.message || "批量初始化失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "批量初始化失败"));
   } finally {
     saving.value = false;
   }
@@ -490,8 +491,8 @@ async function doImport() {
       auth.user?.displayName || "系统用户",
     );
     importResult.value = result;
-  } catch (error: any) {
-    message.error(error.message || "导入失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "导入失败"));
   } finally {
     importing.value = false;
   }
@@ -500,8 +501,8 @@ async function doImport() {
 async function downloadTemplate() {
   try {
     await downloadLeaveBalanceTemplate();
-  } catch (error: any) {
-    message.error(error.message || "下载失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "下载失败"));
   }
 }
 
@@ -514,8 +515,8 @@ async function loadData() {
     ]);
     data.value = balances;
     employees.value = emps;
-  } catch (error: any) {
-    message.error(error.message || "加载失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "加载失败"));
   } finally {
     loading.value = false;
   }

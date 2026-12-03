@@ -7,6 +7,7 @@ import com.company.ops.api.modules.maintenance.service.MaintenanceService;
 import com.company.ops.api.modules.mobile.dto.MobileWorkbenchResponse;
 import com.company.ops.api.modules.mobile.dto.MobileWorkbenchResponse.MobileCapabilities;
 import com.company.ops.api.modules.mobile.dto.MobileWorkbenchResponse.MobileTodo;
+import com.company.ops.api.modules.office.service.OfficeNotificationService;
 import com.company.ops.api.modules.office.service.OfficeService;
 import com.company.ops.api.modules.office.dto.OfficeDtos.ApprovalResponse;
 import com.company.ops.api.modules.system.security.UserPrincipal;
@@ -19,10 +20,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class MobileWorkbenchService {
   private final MaintenanceService maintenanceService;
   private final OfficeService officeService;
+  private final OfficeNotificationService notificationService;
 
-  public MobileWorkbenchService(MaintenanceService maintenanceService, OfficeService officeService) {
+  public MobileWorkbenchService(MaintenanceService maintenanceService, OfficeService officeService, OfficeNotificationService notificationService) {
     this.maintenanceService = maintenanceService;
     this.officeService = officeService;
+    this.notificationService = notificationService;
   }
 
   @Transactional(readOnly = true)
@@ -43,7 +46,7 @@ public class MobileWorkbenchService {
     )).toList();
     return new MobileWorkbenchResponse(
         OffsetDateTime.now(), approvals.size(),
-        capabilities.notifications() ? officeService.getUnreadNotificationCount() : 0,
+        capabilities.notifications() ? notificationService.getUnreadNotificationCount() : 0,
         activeOrders.size(), activeOrders.stream().filter(item -> item.priority() == WorkOrderPriority.URGENT).count(),
         capabilities,
         todos, activeOrders.stream().limit(5).toList()

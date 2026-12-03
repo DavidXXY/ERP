@@ -183,7 +183,7 @@ export type PurchaseOrder = {
   code?: string;
   orderedAt?: string;
   createdAt?: string;
-  orderItems?: any[];
+  orderItems?: unknown[];
   totalAmount?: number;
   amount?: number;
   supplierId: string;
@@ -1414,31 +1414,43 @@ export function createConsolidatedProcurementInquiry(payload: {
     data: payload,
   });
 }
+export type SupplierQuotationPayload = {
+  supplierId: string;
+  unitPrice?: number;
+  taxRate?: number;
+  deliveryDate?: string;
+  paymentTerms?: string;
+  remark?: string;
+  currency?: string;
+  freightAmount?: number;
+  otherCostAmount?: number;
+  validUntil?: string;
+  lines?: Array<{
+    requestId: string;
+    unitPrice: number;
+    taxRate: number;
+    deliveryDate?: string;
+    remark?: string;
+  }>;
+};
 export function addSupplierQuotation(
   id: string,
-  payload: {
-    supplierId: string;
-    unitPrice?: number;
-    taxRate?: number;
-    deliveryDate?: string;
-    paymentTerms?: string;
-    remark?: string;
-    currency?: string;
-    freightAmount?: number;
-    otherCostAmount?: number;
-    validUntil?: string;
-    lines?: Array<{
-      requestId: string;
-      unitPrice: number;
-      taxRate: number;
-      deliveryDate?: string;
-      remark?: string;
-    }>;
-  },
+  payload: SupplierQuotationPayload,
 ) {
   return request<SupplierQuotation>({
     method: "POST",
     url: `/procurement/inquiries/${id}/quotes`,
+    data: payload,
+  });
+}
+export function updateSupplierQuotation(
+  id: string,
+  quoteId: string,
+  payload: SupplierQuotationPayload,
+) {
+  return request<SupplierQuotation>({
+    method: "PUT",
+    url: `/procurement/inquiries/${id}/quotes/${quoteId}`,
     data: payload,
   });
 }

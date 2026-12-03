@@ -275,7 +275,7 @@
 
     <a-modal
       v-model:open="quoteOpen"
-      title="录入供应商分项报价"
+      :title="quoteModalTitle"
       width="1050px"
       @ok="saveQuote"
     >
@@ -606,8 +606,20 @@
             type="info"
             show-icon
             style="margin-top: 12px"
-            message="解析结果仅供核对，不会自动写入报价；请在报价弹窗中人工录入并保存。"
+            message="解析结果仅供核对；点击“覆盖该供应商报价”会回填到报价弹窗，保存前请逐项核对。"
           />
+          <div style="margin-top: 16px; text-align: right">
+            <a-space>
+              <a-button @click="aiAttachmentOpen = false">关闭</a-button>
+              <a-button
+                type="primary"
+                :disabled="!canApplyAttachment"
+                @click="applyAttachmentToQuote"
+              >
+                覆盖该供应商报价
+              </a-button>
+            </a-space>
+          </div>
         </template>
       </a-spin>
     </a-modal>
@@ -675,6 +687,10 @@ const requests = ref<api.PurchaseRequest[]>([]);
 const suppliers = ref<api.Supplier[]>([]);
 const inquiryOpen = ref(false);
 const quoteOpen = ref(false);
+const editingQuoteId = ref<string | null>(null);
+const quoteModalTitle = computed(() =>
+  editingQuoteId.value ? "修改供应商分项报价" : "录入供应商分项报价",
+);
 const aiQuoteOpen = ref(false);
 const aiQuoteText = ref("");
 const aiQuoteLoading = ref(false);
@@ -694,6 +710,12 @@ const aiAttachmentItems = computed<Record<string, unknown>[]>(() => {
       )
     : [];
 });
+const canApplyAttachment = computed(
+  () =>
+    !!selectedInquiry.value &&
+    !!attachmentQuote.value &&
+    !!aiAttachmentResult.value,
+);
 const aiAttachmentColumns = [
   { title: "物料", dataIndex: "materialName", width: 240 },
   { title: "数量", dataIndex: "quantity", width: 90 },
@@ -764,7 +786,11 @@ const inquiryColumns = [
   {
     title: "询价包",
     width: 170,
-    customRender: ({ record }: any) =>
+    customRender: ({
+      record,
+    }: {
+      record: { materialCount?: number; requestCount?: number };
+    }) =>
       `${record.materialCount || 1}种物料 · ${record.requestCount || 1}条申请`,
   },
   {
@@ -777,8 +803,11 @@ const inquiryColumns = [
   {
     title: "报价数",
     width: 90,
-    customRender: ({ record }: any) =>
-      `${record.quotes.length}/${record.minQuoteCount}`,
+    customRender: ({
+      record,
+    }: {
+      record: { quotes: unknown[]; minQuoteCount?: number };
+    }) => `${record.quotes.length}/${record.minQuoteCount}`,
   },
   { title: "状态", key: "status", width: 100 },
   { title: "操作", key: "action", width: 120 },
@@ -878,6 +907,7 @@ async function load() {
 
 function openQuote(inquiry: api.ProcurementInquiry) {
   selectedInquiry.value = inquiry;
+  editingQuoteId.value = null;
   quoteLineForm.value = (inquiry.requestLines || []).map((line) => ({
     requestId: line.requestId,
     requestCode: line.requestCode,
@@ -1020,7 +1050,7 @@ async function saveQuote() {
     return;
   }
   try {
-    await api.addSupplierQuotation(selectedInquiry.value.id, {
+    const payload = {
       ...quoteForm,
       lines: quoteLineForm.value.map((line) => ({
         requestId: line.requestId,
@@ -1028,7 +1058,16 @@ async function saveQuote() {
         taxRate: Number(line.taxRate),
         deliveryDate: line.deliveryDate || undefined,
       })),
-    });
+    };
+    if (editingQuoteId.value) {
+      await api.updateSupplierQuotation(
+        selectedInquiry.value.id,
+        editingQuoteId.value,
+        payload,
+      );
+    } else {
+      await api.addSupplierQuotation(selectedInquiry.value.id, payload);
+    }
     quoteOpen.value = false;
     await load();
   } catch (error) {
@@ -1145,6 +1184,10 @@ async function parseQuoteAttachment(item: api.SupplierQuoteAttachment) {
 
 async function openQuoteAttachments(quote: api.SupplierQuotation) {
   attachmentQuote.value = quote;
+  const owner = inquiries.value.find((inquiry) =>
+    (inquiry.quotes || []).some((item) => item.id === quote.id),
+  );
+  if (owner) selectedInquiry.value = owner;
   attachmentsOpen.value = true;
   attachmentsLoading.value = true;
   try {
@@ -1154,6 +1197,39 @@ async function openQuoteAttachments(quote: api.SupplierQuotation) {
   } finally {
     attachmentsLoading.value = false;
   }
+}
+
+function applyAttachmentToQuote() {
+  if (
+    !selectedInquiry.value ||
+    !attachmentQuote.value ||
+    !aiAttachmentResult.value
+  ) {
+    return;
+  }
+  editingQuoteId.value = attachmentQuote.value.id;
+  quoteLineForm.value = (attachmentQuote.value.lines || []).map((line) => ({
+    requestId: line.requestId,
+    requestCode: line.requestCode,
+    partName: line.partName,
+    quantity: Number(line.quantity || 0),
+    unitPrice: Number(line.unitPrice || 0),
+    taxRate: Number(line.taxRate ?? 13),
+    deliveryDate: line.deliveryDate,
+  }));
+  Object.assign(quoteForm, {
+    supplierId: attachmentQuote.value.supplierId,
+    paymentTerms: attachmentQuote.value.paymentTerms || "",
+    currency: attachmentQuote.value.currency || "CNY",
+    freightAmount: Number(attachmentQuote.value.freightAmount || 0),
+    otherCostAmount: Number(attachmentQuote.value.otherCostAmount || 0),
+    validUntil: attachmentQuote.value.validUntil || "",
+  });
+  applyAiQuote(aiAttachmentResult.value.data);
+  quoteForm.supplierId = attachmentQuote.value.supplierId;
+  aiAttachmentOpen.value = false;
+  quoteOpen.value = true;
+  message.info("已按附件解析结果回填，请核对后保存");
 }
 
 async function openClarifications(inquiry: api.ProcurementInquiry) {

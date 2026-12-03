@@ -47,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { onMounted, ref } from "vue";
 import { getSelfLeaveBalances, type LeaveBalanceRecord } from "@/api/hr";
 import { message } from "ant-design-vue";
@@ -75,8 +76,8 @@ async function loadData() {
   loading.value = true;
   try {
     balances.value = await getSelfLeaveBalances();
-  } catch (error: any) {
-    message.error(error.message || "加载失败");
+  } catch (error: unknown) {
+    message.error(errorText(error, "加载失败"));
   } finally {
     loading.value = false;
   }

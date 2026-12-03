@@ -412,6 +412,107 @@ public class ProcurementControlService {
   }
 
   @Transactional
+  public Map<String, Object> updateQuote(UUID inquiryId, UUID quoteId,
+      CreateSupplierQuote request) {
+    ProcurementInquiry inquiry = inquiries.findById(inquiryId)
+        .orElseThrow(() -> new BusinessException("询价单不存在"));
+    if (!"OPEN".equals(inquiry.getStatus())) {
+      throw new BusinessException("询价已结束");
+    }
+    if (inquiry.getDeadline() != null && LocalDate.now().isAfter(inquiry.getDeadline())) {
+      throw new BusinessException("询价已超过截止日期");
+    }
+    SupplierQuotation quote = quotes.findById(quoteId)
+        .orElseThrow(() -> new BusinessException("报价不存在"));
+    if (!quote.getInquiryId().equals(inquiryId)) {
+      throw new BusinessException("报价不属于该询价单");
+    }
+    if (!quote.getSupplierId().equals(request.supplierId())) {
+      throw new BusinessException("重新报价不能更换供应商");
+    }
+    if ("DRAFT".equals(quote.getSubmissionStatus())) {
+      throw new BusinessException("草稿报价请直接提交");
+    }
+    if (quote.isSelected()) {
+      throw new BusinessException("已定标报价不能修改");
+    }
+    List<ProcurementInquiryRequest> inquiryLinks =
+        inquiryRequests.findByInquiryIdOrderByCreatedAtAsc(inquiryId);
+    if (inquiryLinks.isEmpty()) {
+      ProcurementInquiryRequest fallback = new ProcurementInquiryRequest();
+      fallback.setInquiryId(inquiryId);
+      fallback.setRequestId(inquiry.getRequestId());
+      PurchaseRequest source = requests.findById(inquiry.getRequestId()).orElse(null);
+      fallback.setRequestedQty(source == null ? BigDecimal.ZERO : source.getQuantity());
+      inquiryLinks = List.of(fallback);
+    }
+    Map<UUID, ProcurementInquiryRequest> linkMap = inquiryLinks.stream()
+        .collect(Collectors.toMap(ProcurementInquiryRequest::getRequestId, item -> item));
+    List<CreateSupplierQuoteLine> submittedLines = request.lines() == null
+        ? new ArrayList<>() : new ArrayList<>(request.lines());
+    if (submittedLines.isEmpty()) {
+      if (request.unitPrice() == null || request.taxRate() == null) {
+        throw new BusinessException("请填写每项物料的报价");
+      }
+      for (ProcurementInquiryRequest link : inquiryLinks) {
+        submittedLines.add(new CreateSupplierQuoteLine(
+            link.getRequestId(), request.unitPrice(), request.taxRate(),
+            request.deliveryDate(), request.remark()));
+      }
+    }
+    Set<UUID> submittedRequestIds = submittedLines.stream()
+        .map(CreateSupplierQuoteLine::requestId).collect(Collectors.toSet());
+    if (submittedRequestIds.size() != submittedLines.size()
+        || !submittedRequestIds.equals(linkMap.keySet())) {
+      throw new BusinessException("报价分项必须完整覆盖询价包中的全部采购申请");
+    }
+    BigDecimal totalQuantity = inquiryLinks.stream()
+        .map(ProcurementInquiryRequest::getRequestedQty)
+        .reduce(BigDecimal.ZERO, BigDecimal::add);
+    BigDecimal materialAmount = submittedLines.stream()
+        .map(line -> linkMap.get(line.requestId()).getRequestedQty().multiply(line.unitPrice()))
+        .reduce(BigDecimal.ZERO, BigDecimal::add);
+    BigDecimal averageUnitPrice = totalQuantity.compareTo(BigDecimal.ZERO) == 0
+        ? BigDecimal.ZERO
+        : materialAmount.divide(totalQuantity, 2, RoundingMode.HALF_UP);
+    LocalDate latestDelivery = submittedLines.stream()
+        .map(CreateSupplierQuoteLine::deliveryDate)
+        .filter(java.util.Objects::nonNull)
+        .max(LocalDate::compareTo)
+        .orElse(request.deliveryDate());
+    quote.setUnitPrice(averageUnitPrice);
+    quote.setTaxRate(submittedLines.get(0).taxRate());
+    quote.setDeliveryDate(latestDelivery);
+    quote.setPaymentTerms(request.paymentTerms());
+    quote.setRemark(request.remark());
+    quote.setCurrency(defaultText(request.currency(), "CNY"));
+    quote.setFreightAmount(valueOr(request.freightAmount(), BigDecimal.ZERO));
+    quote.setOtherCostAmount(valueOr(request.otherCostAmount(), BigDecimal.ZERO));
+    quote.setValidUntil(request.validUntil());
+    quote.setVersionNo(valueOrInt(quote.getVersionNo()) + 1);
+    quote.setSubmissionStatus("SUBMITTED");
+    quote.setSubmittedById(currentUserId());
+    quote.setSubmittedByName(currentName());
+    quote.setSubmittedAt(OffsetDateTime.now());
+    SupplierQuotation saved = quotes.save(quote);
+    quoteLines.deleteByQuoteId(saved.getId());
+    quoteLines.flush();
+    List<SupplierQuotationLine> persistedLines = submittedLines.stream().map(line -> {
+      SupplierQuotationLine entity = new SupplierQuotationLine();
+      entity.setQuoteId(saved.getId());
+      entity.setRequestId(line.requestId());
+      entity.setQuantity(linkMap.get(line.requestId()).getRequestedQty());
+      entity.setUnitPrice(line.unitPrice());
+      entity.setTaxRate(line.taxRate());
+      entity.setDeliveryDate(line.deliveryDate());
+      entity.setRemark(line.remark());
+      return entity;
+    }).toList();
+    quoteLines.saveAll(persistedLines);
+    return quoteView(saved);
+  }
+
+  @Transactional
   public Map<String, Object> inviteSuppliers(UUID inquiryId, InviteSuppliers request) {
     ProcurementInquiry inquiry = inquiries.findById(inquiryId)
         .orElseThrow(() -> new BusinessException("询价单不存在"));
@@ -1325,6 +1426,10 @@ public class ProcurementControlService {
     var authentication = SecurityContextHolder.getContext().getAuthentication();
     return authentication != null && authentication.getPrincipal() instanceof UserPrincipal principal
         ? principal.id() : null;
+  }
+
+  private static int valueOrInt(Integer value) {
+    return value == null ? 0 : value;
   }
 
   private static BigDecimal valueOr(BigDecimal value, BigDecimal fallback) {

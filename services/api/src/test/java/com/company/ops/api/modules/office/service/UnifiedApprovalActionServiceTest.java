@@ -17,10 +17,16 @@ import com.company.ops.api.modules.crm.service.CrmOperationsService;
 import com.company.ops.api.modules.office.domain.ApprovalStatus;
 import com.company.ops.api.modules.office.dto.OfficeDtos.ApprovalResponse;
 import com.company.ops.api.modules.office.dto.UnifiedApprovalDecisionDtos.UnifiedApprovalDecisionResponse;
+import com.company.ops.api.modules.office.service.approval.ContractChangeApprovalHandler;
+import com.company.ops.api.modules.office.service.approval.OaApprovalHandler;
+import com.company.ops.api.modules.office.service.approval.ProjectApprovalHandler;
+import com.company.ops.api.modules.office.service.approval.QuoteApprovalHandler;
+import com.company.ops.api.modules.project.domain.ProjectApprovalStatus;
 import com.company.ops.api.modules.project.dto.ProjectDetailResponse;
 import com.company.ops.api.modules.project.dto.ProjectResponse;
 import com.company.ops.api.modules.project.service.ProjectService;
 import com.company.ops.api.modules.system.service.ApprovalFlowSecurity;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -36,7 +42,11 @@ class UnifiedApprovalActionServiceTest {
   private final ApprovalFlowSecurity approvalFlowSecurity = mock(ApprovalFlowSecurity.class);
   private final UnifiedApprovalActionService service =
       new UnifiedApprovalActionService(
-          officeService, projectService, crmOperationsService, approvalFlowSecurity);
+          List.of(
+              new OaApprovalHandler(officeService),
+              new ProjectApprovalHandler(projectService, approvalFlowSecurity),
+              new QuoteApprovalHandler(crmOperationsService, approvalFlowSecurity),
+              new ContractChangeApprovalHandler(crmOperationsService, approvalFlowSecurity)));
 
   @AfterEach
   void clearContext() {
@@ -62,8 +72,7 @@ class UnifiedApprovalActionServiceTest {
     UUID id = UUID.randomUUID();
     ProjectDetailResponse detail = mock(ProjectDetailResponse.class);
     ProjectResponse project = mock(ProjectResponse.class);
-    when(project.approvalStatus()).thenReturn(
-        com.company.ops.api.modules.project.domain.ProjectApprovalStatus.APPROVED);
+    when(project.approvalStatus()).thenReturn(ProjectApprovalStatus.APPROVED);
     when(detail.project()).thenReturn(project);
     when(projectService.processApproval(eq(id), any())).thenReturn(detail);
 
@@ -98,17 +107,35 @@ class UnifiedApprovalActionServiceTest {
 
   @Test
   void rejectsInvalidDecisionAndSource() {
-    assertThrows(BusinessException.class, () -> service.decide("OA", UUID.randomUUID(), "MAYBE", ""));
-    assertThrows(BusinessException.class, () -> service.decide("UNKNOWN", UUID.randomUUID(), "APPROVED", ""));
+    assertThrows(
+        BusinessException.class, () -> service.decide("OA", UUID.randomUUID(), "MAYBE", ""));
+    assertThrows(
+        BusinessException.class,
+        () -> service.decide("UNKNOWN", UUID.randomUUID(), "APPROVED", ""));
+  }
+
+  @Test
+  void normalizesSourceType() {
+    UUID id = UUID.randomUUID();
+    ApprovalResponse response = mock(ApprovalResponse.class);
+    when(response.status()).thenReturn(ApprovalStatus.APPROVED);
+    when(officeService.processApproval(eq(id), any())).thenReturn(response);
+
+    assertEquals("APPROVED", service.decide("oa", id, "approved", "").status());
+    assertTrue(service.sourceTypes().contains("CONTRACT_CHANGE"));
   }
 
   @Test
   void permissionCheckMirrorsOriginalControllers() {
-    SecurityContextHolder.getContext().setAuthentication(
-        new UsernamePasswordAuthenticationToken(
-            "tester", null, java.util.List.of(new SimpleGrantedAuthority("project:approve"))));
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new UsernamePasswordAuthenticationToken(
+                "tester",
+                null,
+                java.util.List.of(new SimpleGrantedAuthority("project:approve"))));
     when(approvalFlowSecurity.canApprove("PROJECT")).thenReturn(true);
     assertTrue(service.canDecide("PROJECT"));
     assertFalse(service.canDecide("OA"));
+    assertFalse(service.canDecide("UNKNOWN"));
   }
 }

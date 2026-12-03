@@ -265,6 +265,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from "@/utils/error";
 import { computed, onMounted, ref } from "vue";
 import DownloadOutlined from "@ant-design/icons-vue/DownloadOutlined";
 import { useRouter } from "vue-router";
@@ -402,13 +403,13 @@ const riskCount = computed(
     ).length,
 );
 
-async function handleDeleteContract(record: any) {
+async function handleDeleteContract(record: { id: string }) {
   try {
     await deleteContract(record.id);
     message.success("合同已删除");
     await loadData();
   } catch (error) {
-    message.error(error instanceof Error ? error.message : "删除失败");
+    message.error(error instanceof Error ? errorText(error) : "删除失败");
   }
 }
 
@@ -526,8 +527,8 @@ onMounted(loadData);
 async function doExport() {
   try {
     await exportContractsExcel();
-  } catch (e: any) {
-    message.error(e.message || "导出失败");
+  } catch (e: unknown) {
+    message.error(errorText(e, "导出失败"));
   }
 }
 async function loadData() {
@@ -546,7 +547,7 @@ async function loadData() {
     users.value = userPage.content;
     departmentMap.value = deptMap;
   } catch (error) {
-    message.error(error instanceof Error ? error.message : "合同加载失败");
+    message.error(error instanceof Error ? errorText(error) : "合同加载失败");
   } finally {
     loading.value = false;
   }

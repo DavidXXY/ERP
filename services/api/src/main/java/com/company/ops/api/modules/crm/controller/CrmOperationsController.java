@@ -37,6 +37,7 @@ import com.company.ops.api.modules.crm.dto.CrmOperationsDtos.OwnerDepartmentResp
 import com.company.ops.api.modules.crm.service.CrmOperationsService;
 import com.company.ops.api.modules.crm.service.CrmOpportunityService;
 import com.company.ops.api.modules.crm.service.CrmExportService;
+import com.company.ops.api.modules.crm.service.CrmInvoiceService;
 import com.company.ops.api.modules.crm.dto.CreateCustomerRequest;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -60,14 +61,17 @@ public class CrmOperationsController {
   private final CrmOperationsService crmOperationsService;
   private final CrmOpportunityService crmOpportunityService;
   private final CrmExportService crmExportService;
+  private final CrmInvoiceService crmInvoiceService;
 
   public CrmOperationsController(
       CrmOperationsService crmOperationsService,
       CrmOpportunityService crmOpportunityService,
-      CrmExportService crmExportService) {
+      CrmExportService crmExportService,
+      CrmInvoiceService crmInvoiceService) {
     this.crmOperationsService = crmOperationsService;
     this.crmOpportunityService = crmOpportunityService;
     this.crmExportService = crmExportService;
+    this.crmInvoiceService = crmInvoiceService;
   }
 
   @GetMapping("/opportunities")
@@ -273,7 +277,7 @@ public class CrmOperationsController {
       @PathVariable UUID id,
       @Valid @RequestBody RegisterInvoiceRequest request
   ) {
-    return ApiResponse.ok(crmOperationsService.registerInvoice(id, request));
+    return ApiResponse.ok(crmInvoiceService.registerInvoice(id, request));
   }
 
   @PostMapping("/receivables/{id}/invoice-request")
@@ -282,7 +286,7 @@ public class CrmOperationsController {
       @PathVariable UUID id,
       @Valid @RequestBody ApplyInvoiceRequest request
   ) {
-    return ApiResponse.ok(crmOperationsService.applyInvoice(id, request));
+    return ApiResponse.ok(crmInvoiceService.applyInvoice(id, request));
   }
 
 

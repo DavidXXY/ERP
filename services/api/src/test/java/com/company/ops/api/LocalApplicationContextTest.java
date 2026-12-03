@@ -30,6 +30,7 @@ import com.company.ops.api.modules.qualification.repository.CompanyQualification
 import com.company.ops.api.modules.crm.dto.CrmOperationsDtos.ApplyInvoiceRequest;
 import com.company.ops.api.modules.crm.dto.CrmOperationsDtos.RegisterInvoiceRequest;
 import com.company.ops.api.modules.crm.dto.CrmOperationsDtos.ReviewInvoiceRequest;
+import com.company.ops.api.modules.crm.service.CrmInvoiceService;
 import com.company.ops.api.modules.crm.service.CrmOperationsService;
 import com.company.ops.api.modules.system.dto.CreateOrganizationRequest;
 import com.company.ops.api.modules.system.dto.CreatePermissionRequest;
@@ -81,6 +82,7 @@ class LocalApplicationContextTest {
   @Autowired private TransactionTemplate transactions;
   @Autowired private ObjectMapper objectMapper;
   @Autowired private CrmOperationsService crmOperationsService;
+  @Autowired private CrmInvoiceService crmInvoiceService;
   @Autowired private BiService biService;
   @Autowired private FinanceService financeService;
   @Autowired private FinanceOperationsService financeOperationsService;
@@ -427,19 +429,19 @@ assertThat(version).isEqualTo(164);
         new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
     try {
     UUID approvedId = insertReceivable("TEST-INVOICE-APPROVED");
-    var applied = crmOperationsService.applyInvoice(
+    var applied = crmInvoiceService.applyInvoice(
         approvedId,
         new ApplyInvoiceRequest("测试业务员", "合同节点开票")
     );
     assertThat(applied.invoiceRequestStatus()).isEqualTo("PENDING_APPROVAL");
 
-    var approved = crmOperationsService.reviewInvoice(
+    var approved = crmInvoiceService.reviewInvoice(
         approvedId,
         new ReviewInvoiceRequest("APPROVED", "测试财务", "资料完整")
     );
     assertThat(approved.invoiceRequestStatus()).isEqualTo("APPROVED");
 
-    var invoiced = crmOperationsService.registerInvoice(
+    var invoiced = crmInvoiceService.registerInvoice(
         approvedId,
         new RegisterInvoiceRequest("INV-TEST-001", LocalDate.now())
     );
@@ -447,13 +449,13 @@ assertThat(version).isEqualTo(164);
     assertThat(invoiced.invoiceNo()).isEqualTo("INV-TEST-001");
 
     UUID rejectedId = insertReceivable("TEST-INVOICE-REJECTED");
-    crmOperationsService.applyInvoice(rejectedId, new ApplyInvoiceRequest("测试业务员", null));
-    var rejected = crmOperationsService.reviewInvoice(
+    crmInvoiceService.applyInvoice(rejectedId, new ApplyInvoiceRequest("测试业务员", null));
+    var rejected = crmInvoiceService.reviewInvoice(
         rejectedId,
         new ReviewInvoiceRequest("REJECTED", "测试财务", "缺少开票资料")
     );
     assertThat(rejected.invoiceRequestStatus()).isEqualTo("REJECTED");
-    var reapplied = crmOperationsService.applyInvoice(
+    var reapplied = crmInvoiceService.applyInvoice(
         rejectedId,
         new ApplyInvoiceRequest("测试业务员", "资料已补齐")
     );

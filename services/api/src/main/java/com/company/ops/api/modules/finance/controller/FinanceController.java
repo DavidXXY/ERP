@@ -6,6 +6,7 @@ import com.company.ops.api.modules.crm.dto.CrmOperationsDtos.ReceivableResponse;
 import com.company.ops.api.modules.crm.dto.CrmOperationsDtos.RecordReceiptRequest;
 import com.company.ops.api.modules.crm.dto.CrmOperationsDtos.RegisterInvoiceRequest;
 import com.company.ops.api.modules.crm.dto.CrmOperationsDtos.ReviewInvoiceRequest;
+import com.company.ops.api.modules.crm.service.CrmInvoiceService;
 import com.company.ops.api.modules.crm.service.CrmOperationsService;
 import com.company.ops.api.modules.finance.dto.BatchExecutePaymentRequest;
 import com.company.ops.api.modules.finance.dto.BatchPaymentExecutionResult;
@@ -55,6 +56,7 @@ public class FinanceController {
 
   private final FinanceService financeService;
   private final CrmOperationsService crmOperationsService;
+  private final CrmInvoiceService crmInvoiceService;
   private final ApprovalFlowSecurity approvalFlowSecurity;
   private final FinanceAnalyticsService analyticsService;
   private final FinanceOrganizationScopeService organizationScopeService;
@@ -63,6 +65,7 @@ public class FinanceController {
   public FinanceController(
       FinanceService financeService,
       CrmOperationsService crmOperationsService,
+      CrmInvoiceService crmInvoiceService,
       ApprovalFlowSecurity approvalFlowSecurity,
       FinanceAnalyticsService analyticsService,
       FinanceOrganizationScopeService organizationScopeService,
@@ -70,6 +73,7 @@ public class FinanceController {
   ) {
     this.financeService = financeService;
     this.crmOperationsService = crmOperationsService;
+    this.crmInvoiceService = crmInvoiceService;
     this.approvalFlowSecurity = approvalFlowSecurity;
     this.analyticsService = analyticsService;
     this.organizationScopeService = organizationScopeService;
@@ -157,7 +161,7 @@ public class FinanceController {
       @PathVariable UUID id,
       @Valid @RequestBody RegisterInvoiceRequest request
   ) {
-    return ApiResponse.ok(crmOperationsService.registerInvoice(id, request));
+    return ApiResponse.ok(crmInvoiceService.registerInvoice(id, request));
   }
 
   @PostMapping("/receivables/{id}/invoice-review")
@@ -166,7 +170,7 @@ public class FinanceController {
       @PathVariable UUID id,
       @Valid @RequestBody ReviewInvoiceRequest request
   ) {
-    return ApiResponse.ok(crmOperationsService.reviewInvoice(id, request));
+    return ApiResponse.ok(crmInvoiceService.reviewInvoice(id, request));
   }
 
   @PostMapping("/receivables/{id}/receipts")

@@ -698,95 +698,6 @@ public class CrmOperationsService {
   }
 
   @Transactional
-  public ReceivableResponse applyInvoice(UUID id, ApplyInvoiceRequest request) {
-    Receivable receivable = receivableRepository.findByIdForUpdate(id)
-        .orElseThrow(() -> new BusinessException("应收单不存在"));
-    assertCustomerAccess(receivable.getCustomerId());
-    assertSettlesByOrder(receivable);
-    if (receivable.getStatus() == ReceivableStatus.SETTLED) {
-      throw new BusinessException("已核销应收不能申请开票");
-    }
-    if (hasText(receivable.getInvoiceNo())) {
-      throw new BusinessException("该应收已登记发票");
-    }
-    if (receivable.getInvoiceRequestStatus() == InvoiceRequestStatus.PENDING_APPROVAL
-        || receivable.getInvoiceRequestStatus() == InvoiceRequestStatus.APPROVED) {
-      throw new BusinessException("该应收已提交开票申请，请勿重复提交");
-    }
-    receivable.setInvoiceRequested(true);
-    receivable.setInvoiceRequestedBy(currentActorName());
-    receivable.setInvoiceRequestedAt(OffsetDateTime.now());
-    receivable.setInvoiceRequestRemark(request.remark());
-    receivable.setInvoiceRequestStatus(InvoiceRequestStatus.PENDING_APPROVAL);
-    receivable.setInvoiceReviewedBy(null);
-    receivable.setInvoiceReviewedAt(null);
-    receivable.setInvoiceReviewComment(null);
-    Receivable saved = receivableRepository.save(receivable);
-    return mapReceivable(saved);
-  }
-
-  @Transactional
-  public ReceivableResponse reviewInvoice(UUID id, ReviewInvoiceRequest request) {
-    Receivable receivable = receivableRepository.findByIdForUpdate(id)
-        .orElseThrow(() -> new BusinessException("应收单不存在"));
-    assertCustomerAccess(receivable.getCustomerId());
-    assertSettlesByOrder(receivable);
-    if (receivable.getInvoiceRequestStatus() != InvoiceRequestStatus.PENDING_APPROVAL) {
-      throw new BusinessException("只有待审核的开票申请可以处理");
-    }
-    String decision = request.decision().trim().toUpperCase();
-    if (!decision.equals("APPROVED") && !decision.equals("REJECTED")) {
-      throw new BusinessException("审核结论只能为通过或驳回");
-    }
-    if (decision.equals("REJECTED") && (request.comment() == null || request.comment().isBlank())) {
-      throw new BusinessException("驳回时必须填写原因");
-    }
-    receivable.setInvoiceRequestStatus(InvoiceRequestStatus.valueOf(decision));
-    receivable.setInvoiceReviewedBy(currentActorName());
-    receivable.setInvoiceReviewedAt(OffsetDateTime.now());
-    receivable.setInvoiceReviewComment(request.comment());
-    return mapReceivable(receivableRepository.save(receivable));
-  }
-
-  @Transactional
-  public ReceivableResponse registerInvoice(UUID id, RegisterInvoiceRequest request) {
-    Receivable receivable = receivableRepository.findByIdForUpdate(id)
-        .orElseThrow(() -> new BusinessException("应收单不存在"));
-    assertCustomerAccess(receivable.getCustomerId());
-    assertSettlesByOrder(receivable);
-    if (receivable.getStatus() == ReceivableStatus.SETTLED) {
-      throw new BusinessException("已核销应收不能登记发票");
-    }
-    if (receivable.getInvoiceNo() != null && !receivable.getInvoiceNo().isBlank()) {
-      throw new BusinessException("该应收已登记发票");
-    }
-    if (receivable.getInvoiceRequestStatus() != InvoiceRequestStatus.APPROVED) {
-      throw new BusinessException("开票申请审核通过后才能登记发票");
-    }
-    receivable.setInvoiceNo(request.invoiceNo());
-    receivable.setInvoiceDate(request.invoiceDate());
-    receivable.setInvoiceRequestStatus(InvoiceRequestStatus.INVOICED);
-    receivable.setStatus(receivable.getDueDate().isBefore(LocalDate.now())
-        ? ReceivableStatus.OVERDUE
-        : ReceivableStatus.PAYMENT_PENDING);
-    Receivable saved = receivableRepository.save(receivable);
-    if (!saved.isRevenueRecognized()) {
-      BigDecimal taxRate = saved.getContractId() == null ? BigDecimal.valueOf(13)
-          : contractRepository.findById(saved.getContractId()).map(ServiceContract::getTaxRate)
-              .orElse(BigDecimal.valueOf(13));
-      BigDecimal netAmount = netAmount(saved.getAmount(), taxRate);
-      BigDecimal taxAmount = saved.getAmount().subtract(netAmount);
-      ledgerService.post("INVOICE", saved.getCode(), request.invoiceDate(),
-          "客户开票 " + saved.getCode(), List.of(
-              new PostingLine("1122", "应收账款", saved.getAmount(), BigDecimal.ZERO, request.invoiceNo()),
-              new PostingLine("6001", "主营业务收入", BigDecimal.ZERO, netAmount, saved.getCode()),
-              new PostingLine("222101", "应交增值税-销项税额", BigDecimal.ZERO, taxAmount, request.invoiceNo())
-          ));
-    }
-    return mapReceivable(saved);
-  }
-
-  @Transactional
   public ReceivableResponse recordReceipt(UUID id, RecordReceiptRequest request) {
     Receivable receivable = receivableRepository.findByIdForUpdate(id)
         .orElseThrow(() -> new BusinessException("应收单不存在"));
@@ -1604,7 +1515,7 @@ public class CrmOperationsService {
     );
   }
 
-  private ReceivableResponse mapReceivable(Receivable item) {
+  ReceivableResponse mapReceivable(Receivable item) {
     Map<UUID, Customer> customers = customerMap(nullableId(item.getCustomerId()));
     Map<UUID, ServiceContract> contracts = contractMap(nullableId(item.getContractId()));
     return toReceivable(item, customers, contracts);
@@ -1614,7 +1525,7 @@ public class CrmOperationsService {
     return defaultAmount(receivable.getAmount()).subtract(defaultAmount(receivable.getSettledAmount()));
   }
 
-  private void assertSettlesByOrder(Receivable receivable) {
+  void assertSettlesByOrder(Receivable receivable) {
     if (receivable.getContractId() == null) return;
     ServiceContract contract = contractRepository.findById(receivable.getContractId()).orElse(null);
     if (contract != null && contract.getContractKind() == ContractKind.FRAMEWORK) {
@@ -1706,7 +1617,7 @@ public class CrmOperationsService {
         .orElse(false);
   }
 
-  private void assertCustomerAccess(UUID customerId) {
+  void assertCustomerAccess(UUID customerId) {
     Customer customer = customerId == null ? null : customerRepository.findById(customerId).orElse(null);
     if (customer == null) throw new BusinessException("客户不存在");
     if (!dataScopeService.canViewOwner(customer.getOwnerUserId())) throw new BusinessException("无权访问该客户数据");
@@ -1728,7 +1639,7 @@ public class CrmOperationsService {
     assertCustomerAccess(contract.getCustomerId());
   }
 
-  private String currentActorName() {
+  String currentActorName() {
     return dataScopeService.currentActorName();
   }
 

@@ -20,6 +20,7 @@ import com.company.ops.api.modules.project.repository.ProjectRepository;
 import com.company.ops.api.modules.system.security.DataScopeService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -245,5 +246,44 @@ class ProcurementControlServiceWorkflowTest {
     order.setApprovalStatus(ApprovalStatus.APPROVED); order.setUnitPrice(new BigDecimal("100"));
     order.setReceivedQty(BigDecimal.ZERO); order.setOrderedQty(new BigDecimal("2"));
     return order;
+  }
+
+  @Test
+  void updateQuoteReplacesLinesAndBumpsVersion() {
+    UUID inquiryId = UUID.randomUUID();
+    UUID quoteId = UUID.randomUUID();
+    UUID requestId = UUID.randomUUID();
+    UUID supplierId = UUID.randomUUID();
+    ProcurementInquiry inquiry = new ProcurementInquiry();
+    inquiry.setId(inquiryId);
+    inquiry.setStatus("OPEN");
+    inquiry.setDeadline(LocalDate.now().plusDays(3));
+    inquiry.setRequestId(requestId);
+    SupplierQuotation quote = new SupplierQuotation();
+    quote.setId(quoteId);
+    quote.setInquiryId(inquiryId);
+    quote.setSupplierId(supplierId);
+    quote.setVersionNo(1);
+    quote.setSubmissionStatus("SUBMITTED");
+    quote.setSelected(false);
+    ProcurementInquiryRequest link = new ProcurementInquiryRequest();
+    link.setRequestId(requestId);
+    link.setRequestedQty(new BigDecimal("10"));
+    when(inquiries.findById(inquiryId)).thenReturn(Optional.of(inquiry));
+    when(quotes.findById(quoteId)).thenReturn(Optional.of(quote));
+    when(inquiryRequests.findByInquiryIdOrderByCreatedAtAsc(inquiryId)).thenReturn(List.of(link));
+    when(quotes.save(any(SupplierQuotation.class))).thenAnswer(inv -> inv.getArgument(0));
+    when(quoteLines.findByQuoteIdOrderByCreatedAtAsc(quoteId)).thenReturn(List.of());
+
+    Map<String, Object> view = service.updateQuote(inquiryId, quoteId,
+        new CreateSupplierQuote(supplierId, null, null, null, null, null, null,
+            null, null, null, null, null,
+            List.of(new CreateSupplierQuoteLine(requestId, new BigDecimal("120"),
+                new BigDecimal("13"), LocalDate.now().plusDays(7), null))));
+
+    assertThat(view.get("versionNo")).isEqualTo(2);
+    assertThat((BigDecimal) view.get("unitPrice")).isEqualByComparingTo("120");
+    verify(quoteLines).deleteByQuoteId(quoteId);
+    verify(quoteLines).saveAll(any());
   }
 }

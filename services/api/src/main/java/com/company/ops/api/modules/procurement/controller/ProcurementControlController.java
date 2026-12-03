@@ -78,6 +78,16 @@ public class ProcurementControlController {
     return ApiResponse.ok(service.addQuote(id, request));
   }
 
+  @PutMapping("/inquiries/{id}/quotes/{quoteId}")
+  @PreAuthorize("hasAuthority('procurement:purchase:create')")
+  public ApiResponse<Map<String, Object>> updateQuote(
+      @PathVariable UUID id,
+      @PathVariable UUID quoteId,
+      @Valid @RequestBody CreateSupplierQuote request
+  ) {
+    return ApiResponse.ok(service.updateQuote(id, quoteId, request));
+  }
+
   @PostMapping("/inquiries/{id}/invitations")
   @PreAuthorize("hasAuthority('procurement:purchase:create')")
   public ApiResponse<Map<String, Object>> inviteSuppliers(

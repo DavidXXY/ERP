@@ -12,4 +12,6 @@ public interface SupplierQuotationLineRepository
   List<SupplierQuotationLine> findByQuoteIdOrderByCreatedAtAsc(UUID quoteId);
 
   Optional<SupplierQuotationLine> findByQuoteIdAndRequestId(UUID quoteId, UUID requestId);
+
+  void deleteByQuoteId(UUID quoteId);
 }

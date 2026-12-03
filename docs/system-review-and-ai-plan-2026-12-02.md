@@ -508,7 +508,7 @@ create table ai_feedback (
 | LLM 资质抽取 PoC | 已完成 | `AiProperties`/`AiClient`/`QualificationExtractionService`/`AiController`/`ai_invocations`；管理端「资质管理 → AI 资质抽取」；默认关闭，未配置不影响业务 |
 | LLM 报价单抽取 PoC | 已完成（第三轮扩展） | `QuoteExtractionService` 与 `POST /api/ai/quotes/extract` 支持粘贴文本；新增 `AttachmentTextExtractor` + `POST /api/ai/quotes/extract-attachment`，直接解析 MinIO 中的 PDF/DOCX/XLSX/TXT/CSV 附件（最多 2 万字）；前端附件抽屉可解析并只读展示；均只回填/展示草稿，不自动保存 |
 
-验证结果：后端 `mvn -Djacoco.skip=true test` 283 通过、0 失败、1 跳过；管理端 `vue-tsc --noEmit` 通过、`vitest` 40 用例通过、`vite build` 通过。
+验证结果：后端 `mvn -Djacoco.skip=true test` 293 通过、0 失败、1 跳过；管理端 `vue-tsc --noEmit` 通过、`vitest` 52 用例通过、`vite build` 通过。
 
 未纳入本轮：五套审批状态机合并为单一引擎（当前只做统一入口，底层仍各用原状态机）、五个 God Class 的彻底拆分（仅拆出通知服务）、剩余 202 处 `: any` 的逐页建模。报价单附件自动取文已完成，见上表。
 
@@ -519,3 +519,17 @@ create table ai_feedback (
 - 销售发货、销售退货、合同里程碑确认都写台账；部分唯一索引防止同一来源重复确认。
 - 合同维度按未税上限校验，超限拒绝；新增 `GET /api/finance/contracts/{contractId}/revenue-reconciliation`。
 - 收入确认页新增「合同对账」tab，展示上限、已确认、剩余、来源分类、重复/超限告警。
+
+
+## 13. 追加实施：审批适配器、技术债与 AI 助手（2026-12-03）
+
+| 项 | 状态 | 落地内容 |
+| --- | --- | --- |
+| 审批统一 | 已完成（契约层） | `ApprovalSourceHandler` 注册表 + 四个来源适配器（OA/项目/报价/合同变更），统一决策契约、权限与响应；底层状态机仍由各域保存，未做一次性并表 |
+| God Class | 部分完成 | 拆出 `PurchaseImportParser`（采购 2040→1812）、`ProjectNotificationService`（项目 1843→1790）、`OfficeNotificationService`（办公 1431→1322）；`SupplierPortalService` 2448、`CrmOperationsService` 2167 因与私有 helper/仓储深度耦合，保留待按领域整体重构 |
+| 显式 `: any` | 已完成 | 管理端 `grep ": any"` 为 0（排除 CSS `anywhere`）；协同、审批、CRM、采购、库存、财务页面补齐行类型与事件类型 |
+| 前端测试 | 已完成 | 新增 error/date/code/http 四组单测，用例 40→52；覆盖率仍约 9%–10%，提升需按页面补组件测试 |
+| AI 知识助手 | 已完成 | 知识库 + 关键词/中文二元组召回 + 引用回答；`V164`；`POST /api/ai/ask`；5 条检索金标 recall@1=5/5；管理端「AI 助手」 |
+| AI 采购草稿 | 已完成 | `PurchaseDraftService` + `POST /api/ai/purchase-requests/draft`；采购申请弹窗「AI 生成草稿」只回填不保存 |
+
+验证结果：后端 293 测试通过；管理端 `vue-tsc --noEmit`、52 用例、`vite build` 均通过；PR #114 已合并。

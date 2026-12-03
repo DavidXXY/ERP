@@ -51,6 +51,11 @@
           <span>统一待办</span>
         </a-menu-item>
 
+        <a-menu-item v-if="auth.can('dashboard:view')" key="/ai/assistant">
+          <template #icon><RobotOutlined /></template>
+          <span>AI 助手</span>
+        </a-menu-item>
+
         <a-sub-menu v-if="canAccessCrm" key="crm">
           <template #icon><TeamOutlined /></template>
           <template #title>CRM</template>
@@ -461,6 +466,7 @@ import FileDoneOutlined from "@ant-design/icons-vue/FileDoneOutlined";
 import InboxOutlined from "@ant-design/icons-vue/InboxOutlined";
 import MenuFoldOutlined from "@ant-design/icons-vue/MenuFoldOutlined";
 import ProjectOutlined from "@ant-design/icons-vue/ProjectOutlined";
+import RobotOutlined from "@ant-design/icons-vue/RobotOutlined";
 import SafetyCertificateOutlined from "@ant-design/icons-vue/SafetyCertificateOutlined";
 import SettingOutlined from "@ant-design/icons-vue/SettingOutlined";
 import ShoppingCartOutlined from "@ant-design/icons-vue/ShoppingCartOutlined";

@@ -539,6 +539,12 @@ const rootRoutes: RouteRecordRaw[] = [
     meta: { title: "审批详情", permission: "office:approval:view" },
   },
   {
+    path: "ai/assistant",
+    name: "ai-assistant",
+    component: () => import("@/views/ai/AiAssistantView.vue"),
+    meta: { title: "AI 助手", permission: "dashboard:view" },
+  },
+  {
     path: "office/unified-approvals",
     name: "office-unified-approvals",
     component: () => import("@/views/office/UnifiedApprovalView.vue"),

@@ -1,0 +1,2 @@
+-- 收入确认台账字段（H2 测试库镜像）：fin_revenue_recognitions 由 ddl-auto=update 按实体补齐
+-- 新增列均为可空，实体写入时赋值，Flyway 阶段不重复 ALTER。

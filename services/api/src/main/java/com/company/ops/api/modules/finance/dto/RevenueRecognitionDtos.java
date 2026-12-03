@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 public final class RevenueRecognitionDtos {
@@ -29,7 +30,23 @@ public final class RevenueRecognitionDtos {
   ) {}
 
   public record RecognitionResponse(
-      UUID id, String code, UUID contractId, UUID milestoneId, BigDecimal amount,
+      UUID id, String code, UUID contractId, UUID milestoneId, String sourceType, String sourceNo,
+      BigDecimal amount, BigDecimal taxAmount, BigDecimal grossAmount,
       LocalDate recognizeDate, String recognizedBy, String remark
+  ) {}
+
+  public record ReconciliationItem(
+      String sourceType, String sourceNo, LocalDate recognizeDate,
+      BigDecimal netAmount, BigDecimal taxAmount, BigDecimal grossAmount,
+      String recognizedBy, String remark
+  ) {}
+
+  public record ContractRevenueReconciliation(
+      UUID contractId, String contractCode, String projectName, UUID customerId,
+      BigDecimal contractGrossAmount, BigDecimal contractNetAmount, BigDecimal taxRate,
+      BigDecimal recognizedNetAmount, BigDecimal recognizedTaxAmount, BigDecimal recognizedGrossAmount,
+      BigDecimal remainingNetAmount, BigDecimal shipmentNetAmount, BigDecimal milestoneNetAmount,
+      BigDecimal returnNetAmount, boolean overLimit, boolean duplicateSource,
+      List<ReconciliationItem> items
   ) {}
 }

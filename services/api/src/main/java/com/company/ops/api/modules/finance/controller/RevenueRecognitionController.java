@@ -50,6 +50,12 @@ public class RevenueRecognitionController {
     return ApiResponse.ok(service.recognizeMilestone(id, request));
   }
 
+  @GetMapping("/contracts/{contractId}/revenue-reconciliation")
+  @PreAuthorize("hasAuthority('finance:revenue:recognize')")
+  public ApiResponse<ContractRevenueReconciliation> reconciliation(@PathVariable UUID contractId) {
+    return ApiResponse.ok(service.reconciliation(contractId));
+  }
+
   @GetMapping("/revenue-recognitions")
   @PreAuthorize("hasAuthority('finance:revenue:recognize')")
   public ApiResponse<PageResponse<RecognitionResponse>> listRecognitions(@PageableDefault(size = 100) Pageable pageable) {

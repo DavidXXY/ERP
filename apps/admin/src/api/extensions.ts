@@ -360,12 +360,47 @@ export type RevenueMilestone = {
 export type RevenueRecognition = {
   id: string;
   code: string;
-  contractId: string;
+  contractId?: string;
   milestoneId?: string;
+  sourceType?: "SALES_SHIPMENT" | "SALES_RETURN" | "CONTRACT_MILESTONE";
+  sourceNo?: string;
   amount: number;
+  taxAmount?: number;
+  grossAmount?: number;
   recognizeDate: string;
   recognizedBy?: string;
   remark?: string;
+};
+
+export type RevenueReconciliationItem = {
+  sourceType?: string;
+  sourceNo?: string;
+  recognizeDate?: string;
+  netAmount: number;
+  taxAmount: number;
+  grossAmount: number;
+  recognizedBy?: string;
+  remark?: string;
+};
+
+export type ContractRevenueReconciliation = {
+  contractId: string;
+  contractCode?: string;
+  projectName?: string;
+  customerId?: string;
+  contractGrossAmount?: number | null;
+  contractNetAmount?: number | null;
+  taxRate?: number;
+  recognizedNetAmount: number;
+  recognizedTaxAmount: number;
+  recognizedGrossAmount: number;
+  remainingNetAmount?: number | null;
+  shipmentNetAmount: number;
+  milestoneNetAmount: number;
+  returnNetAmount: number;
+  overLimit: boolean;
+  duplicateSource: boolean;
+  items: RevenueReconciliationItem[];
 };
 
 export function listRevenueMilestones(contractId: string) {
@@ -402,6 +437,12 @@ export function listRevenueRecognitions() {
   return requestAllPages<RevenueRecognition>({
     method: "GET",
     url: "/finance/revenue-recognitions",
+  });
+}
+export function getContractRevenueReconciliation(contractId: string) {
+  return request<ContractRevenueReconciliation>({
+    method: "GET",
+    url: `/finance/contracts/${contractId}/revenue-reconciliation`,
   });
 }
 

@@ -29,6 +29,7 @@ public interface ReceivableRepository extends JpaRepository<Receivable, UUID> {
 
   boolean existsByCode(String code);
   boolean existsBySourceNo(String sourceNo);
+  Optional<Receivable> findBySourceNo(String sourceNo);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select r from Receivable r where r.id = :id")

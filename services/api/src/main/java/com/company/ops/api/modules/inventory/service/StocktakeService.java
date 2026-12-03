@@ -14,8 +14,11 @@ import com.company.ops.api.modules.inventory.repository.InventoryPartRepository;
 import com.company.ops.api.modules.inventory.repository.InventoryStocktakeLineRepository;
 import com.company.ops.api.modules.inventory.repository.InventoryStocktakeRepository;
 import com.company.ops.api.modules.inventory.repository.StockMovementRepository;
+import com.company.ops.api.modules.ledger.dto.LedgerDtos.PostingLine;
+import com.company.ops.api.modules.ledger.service.LedgerService;
 import com.company.ops.api.modules.system.security.UserPrincipal;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -35,17 +38,20 @@ public class StocktakeService {
   private final InventoryPartRepository partRepository;
   private final StockMovementRepository movementRepository;
   private final CodeGenerator codeGenerator;
+  private final LedgerService ledgerService;
 
   public StocktakeService(InventoryStocktakeRepository stocktakeRepository,
       InventoryStocktakeLineRepository lineRepository,
       InventoryPartRepository partRepository,
       StockMovementRepository movementRepository,
-      CodeGenerator codeGenerator) {
+      CodeGenerator codeGenerator,
+      LedgerService ledgerService) {
     this.stocktakeRepository = stocktakeRepository;
     this.lineRepository = lineRepository;
     this.partRepository = partRepository;
     this.movementRepository = movementRepository;
     this.codeGenerator = codeGenerator;
+    this.ledgerService = ledgerService;
   }
 
   @Transactional(readOnly = true)
@@ -115,6 +121,8 @@ public class StocktakeService {
         .orElseThrow(() -> new BusinessException("盘点单不存在"));
     if (!"DRAFT".equals(stocktake.getStatus())) throw new BusinessException("盘点单已过账或状态不允许");
     List<InventoryStocktakeLine> lines = lineRepository.findByStocktakeIdOrderByCreatedAtAsc(id);
+    BigDecimal gainAmount = BigDecimal.ZERO;
+    BigDecimal lossAmount = BigDecimal.ZERO;
     for (InventoryStocktakeLine line : lines) {
       if (line.getDifference() == null || line.getDifference().signum() == 0) continue;
       InventoryPart part = partRepository.findByIdForUpdate(line.getPartId())
@@ -123,10 +131,30 @@ public class StocktakeService {
       partRepository.save(part);
       saveMovement(part.getId(), StockMovementType.ADJUSTMENT, line.getDifference().abs(),
           line.getUnitCost(), line.getDifference(), stocktake.getCode(), "盘点差异调整 " + stocktake.getCode());
+      BigDecimal lineValue = amount(line.getUnitCost()).multiply(line.getDifference().abs());
+      if (line.getDifference().signum() > 0) gainAmount = gainAmount.add(lineValue);
+      else lossAmount = lossAmount.add(lineValue);
     }
+    postStocktakeLedger(stocktake, gainAmount, lossAmount);
     stocktake.setStatus("POSTED");
     stocktakeRepository.save(stocktake);
     return toResponse(stocktake, lines);
+  }
+
+  private void postStocktakeLedger(InventoryStocktake stocktake, BigDecimal gainAmount, BigDecimal lossAmount) {
+    LocalDate voucherDate = stocktake.getCountDate() != null ? stocktake.getCountDate() : LocalDate.now();
+    if (gainAmount.signum() > 0) {
+      ledgerService.post("STOCKTAKE_GAIN", stocktake.getCode(), voucherDate,
+          "盘点盘盈 " + stocktake.getCode(), List.of(
+              new PostingLine("1405", "库存商品", gainAmount, BigDecimal.ZERO, "盘盈入库"),
+              new PostingLine("6602", "管理费用", BigDecimal.ZERO, gainAmount, "盘盈冲减管理费用")));
+    }
+    if (lossAmount.signum() > 0) {
+      ledgerService.post("STOCKTAKE_LOSS", stocktake.getCode(), voucherDate,
+          "盘点盘亏 " + stocktake.getCode(), List.of(
+              new PostingLine("6602", "管理费用", lossAmount, BigDecimal.ZERO, "盘亏计入管理费用"),
+              new PostingLine("1405", "库存商品", BigDecimal.ZERO, lossAmount, "盘亏出库")));
+    }
   }
 
   private void saveMovement(UUID partId, StockMovementType type, BigDecimal quantity,

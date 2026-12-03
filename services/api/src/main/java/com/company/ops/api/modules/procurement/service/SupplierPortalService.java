@@ -11,7 +11,6 @@ import com.company.ops.api.common.util.CsvUtils;
 import com.company.ops.api.common.validation.PasswordPolicy;
 import com.company.ops.api.modules.procurement.domain.*;
 import com.company.ops.api.modules.procurement.dto.ProcurementShipmentResponse;
-import com.company.ops.api.modules.procurement.dto.SupplierPortalNotificationResponse;
 import com.company.ops.api.modules.procurement.repository.*;
 import com.company.ops.api.modules.procurement.security.SupplierPortalPrincipal;
 import com.company.ops.api.modules.system.security.JwtService;
@@ -21,6 +20,8 @@ import com.company.ops.api.modules.system.security.UserPrincipal;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.security.MessageDigest;
@@ -58,6 +59,7 @@ import java.io.ByteArrayOutputStream;
 @Service
 public class SupplierPortalService {
   private static final int MAX_SHIPMENTS_PER_ORDER = 50;
+  private static final long MAX_ATTACHMENT_EXTRACT_BYTES = 20L * 1024 * 1024;
 
   private static final FilePolicy DOCUMENT_POLICY = new FilePolicy(
       20L * 1024 * 1024,
@@ -84,7 +86,6 @@ public class SupplierPortalService {
   private final PurchaseOrderRepository orders;
   private final GoodsReceiptRepository receipts;
   private final PurchaseOrderChangeRepository orderChanges;
-  private final SupplierPortalNotificationRepository notifications;
   private final SupplierInvoiceSubmissionRepository invoiceSubmissions;
   private final ProcurementShipmentRepository shipments;
   private final SupplierShipmentAttachmentRepository shipmentAttachments;
@@ -126,7 +127,6 @@ public class SupplierPortalService {
       PurchaseOrderRepository orders,
       GoodsReceiptRepository receipts,
       PurchaseOrderChangeRepository orderChanges,
-      SupplierPortalNotificationRepository notifications,
       SupplierInvoiceSubmissionRepository invoiceSubmissions,
       ProcurementShipmentRepository shipments,
       SupplierShipmentAttachmentRepository shipmentAttachments,
@@ -163,7 +163,6 @@ public class SupplierPortalService {
     this.orders = orders;
     this.receipts = receipts;
     this.orderChanges = orderChanges;
-    this.notifications = notifications;
     this.invoiceSubmissions = invoiceSubmissions;
     this.shipments = shipments;
     this.shipmentAttachments = shipmentAttachments;
@@ -1052,51 +1051,6 @@ public class SupplierPortalService {
     account.bumpAuthVersion();
     SupplierPortalAccount saved = accounts.save(account);
     return new ResetPasswordResponse(temporaryPassword, account(saved, requireSupplier(saved.getSupplierId())));
-  }
-
-  @Transactional(readOnly = true)
-  public Map<String, Object> listNotifications(SupplierPortalPrincipal principal, OffsetDateTime before) {
-    List<SupplierPortalNotification> page = before == null
-        ? notifications.findTop100ByAccountIdOrderByCreatedAtDesc(principal.accountId())
-        : notifications.findTop100ByAccountIdAndCreatedAtBeforeOrderByCreatedAtDesc(
-            principal.accountId(), before);
-    List<SupplierPortalNotificationResponse> items = page.stream()
-        .limit(100)
-        .map(this::notificationView)
-        .toList();
-    Map<String, Object> result = new LinkedHashMap<>();
-    result.put("items", items);
-    result.put("hasMore", page.size() > items.size());
-    return result;
-  }
-
-  @Transactional(readOnly = true)
-  public long unreadNotificationCount(SupplierPortalPrincipal principal) {
-    return notifications.countByAccountIdAndReadFalse(principal.accountId());
-  }
-
-  @Transactional
-  public void markNotificationRead(SupplierPortalPrincipal principal, UUID id) {
-    SupplierPortalNotification notification = notifications.findById(id)
-        .orElseThrow(() -> new BusinessException("通知不存在"));
-    if (!notification.getAccountId().equals(principal.accountId())) {
-      throw new BusinessException("无权操作该通知");
-    }
-    notification.setRead(true);
-    notification.setReadAt(OffsetDateTime.now());
-    notifications.save(notification);
-  }
-
-  @Transactional
-  public void markAllNotificationsRead(SupplierPortalPrincipal principal) {
-    notifications.markAllRead(principal.accountId(), OffsetDateTime.now());
-  }
-
-  private SupplierPortalNotificationResponse notificationView(SupplierPortalNotification item) {
-    return new SupplierPortalNotificationResponse(
-        item.getId(), item.getType(), item.getTitle(), item.getContent(),
-        item.getRelatedType(), item.getRelatedId(), item.isRead(),
-        item.getReadAt(), item.getCreatedAt());
   }
 
   @Transactional(readOnly = true)
@@ -1995,6 +1949,24 @@ public class SupplierPortalService {
     SupplierQuoteAttachment attachment = requireQuoteAttachment(id);
     return storage.loadInNamespace("supplier-quotes", attachment.getObjectKey());
   }
+
+  /** 供 AI 解析读取附件字节；限制大小，避免把超大文件读进内存。 */
+  @Transactional(readOnly = true)
+  public QuoteAttachmentContent loadQuoteAttachmentContentForInternal(UUID id) {
+    SupplierQuoteAttachment attachment = requireQuoteAttachment(id);
+    if (attachment.getSizeBytes() > MAX_ATTACHMENT_EXTRACT_BYTES) {
+      throw new BusinessException("附件超过 20MB，暂不支持在线解析");
+    }
+    Resource resource = storage.loadInNamespace("supplier-quotes", attachment.getObjectKey());
+    try (InputStream input = resource.getInputStream()) {
+      return new QuoteAttachmentContent(
+          attachment.getFileName(), attachment.getContentType(), input.readAllBytes());
+    } catch (IOException ex) {
+      throw new BusinessException("读取报价附件失败：" + ex.getMessage());
+    }
+  }
+
+  public record QuoteAttachmentContent(String fileName, String contentType, byte[] bytes) {}
 
   @Transactional(readOnly = true)
   public List<ClarificationResponse> listClarificationsForInternal(UUID inquiryId) {

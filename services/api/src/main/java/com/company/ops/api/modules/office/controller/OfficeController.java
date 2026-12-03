@@ -28,6 +28,11 @@ import com.company.ops.api.modules.office.dto.OfficeDtos.TravelResponse;
 import com.company.ops.api.modules.office.dto.OfficeDtos.ProcessApprovalRequest;
 import com.company.ops.api.modules.office.dto.OfficeDtos.SupplierOption;
 import com.company.ops.api.modules.office.dto.OfficeDtos.WorkbenchResponse;
+import com.company.ops.api.modules.office.dto.UnifiedApprovalDecisionDtos.UnifiedApprovalDecisionRequest;
+import com.company.ops.api.modules.office.dto.UnifiedApprovalDecisionDtos.UnifiedApprovalDecisionResponse;
+import com.company.ops.api.modules.office.dto.UnifiedApprovalDtos.UnifiedApprovalItem;
+import com.company.ops.api.modules.office.service.UnifiedApprovalActionService;
+import com.company.ops.api.modules.office.service.UnifiedApprovalService;
 import com.company.ops.api.modules.office.service.OfficeService;
 import com.company.ops.api.modules.office.service.OfficeDocumentService;
 import com.company.ops.api.modules.office.service.ReminderScheduler;
@@ -61,7 +66,11 @@ public class OfficeController {
   private final OfficeService service;
   private final OfficeDocumentService documentService;
   private final ReminderScheduler reminderScheduler;
-  public OfficeController(OfficeService service, OfficeDocumentService documentService, ReminderScheduler reminderScheduler) { this.service = service; this.documentService = documentService; this.reminderScheduler = reminderScheduler; }
+  private final UnifiedApprovalService unifiedApprovalService;
+  private final UnifiedApprovalActionService unifiedApprovalActionService;
+  public OfficeController(OfficeService service, OfficeDocumentService documentService, ReminderScheduler reminderScheduler, UnifiedApprovalService unifiedApprovalService,
+      UnifiedApprovalActionService unifiedApprovalActionService) { this.service = service; this.documentService = documentService; this.reminderScheduler = reminderScheduler; this.unifiedApprovalService = unifiedApprovalService;
+    this.unifiedApprovalActionService = unifiedApprovalActionService; }
 
   @GetMapping("/overview") @PreAuthorize("hasAuthority('office:view')")
   public ApiResponse<OfficeOverview> overview() { return ApiResponse.ok(service.overview()); }
@@ -73,6 +82,15 @@ public class OfficeController {
   public ApiResponse<PageResponse<ApprovalResponse>> approvals(
       @org.springframework.data.web.PageableDefault(size = 100) org.springframework.data.domain.Pageable pageable) {
     return ApiResponse.ok(PageResponse.from(service.listApprovals(pageable)));
+  }
+  @GetMapping("/approvals/unified") @PreAuthorize("hasAuthority('office:approval:view')")
+  public ApiResponse<List<UnifiedApprovalItem>> unifiedApprovals() { return ApiResponse.ok(unifiedApprovalService.listPending()); }
+  @PostMapping("/approvals/unified/{sourceType}/{id}/decision")
+  @PreAuthorize("@unifiedApprovalActionService.canDecide(#sourceType)")
+  public ApiResponse<UnifiedApprovalDecisionResponse> decideUnifiedApproval(
+      @PathVariable String sourceType, @PathVariable UUID id,
+      @Valid @RequestBody UnifiedApprovalDecisionRequest request) {
+    return ApiResponse.ok(unifiedApprovalActionService.decide(sourceType, id, request.decision(), request.comment()));
   }
   @GetMapping("/approvals/{id}") @PreAuthorize("hasAnyAuthority('office:approval:view', 'office:approval:create')")
   public ApiResponse<ApprovalResponse> approval(@PathVariable UUID id) { return ApiResponse.ok(service.getApproval(id)); }

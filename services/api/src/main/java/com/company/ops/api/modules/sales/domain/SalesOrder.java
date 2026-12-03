@@ -6,6 +6,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.ColumnDefault;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -33,6 +34,11 @@ public class SalesOrder extends BaseEntity {
   @Column(name = "total_amount", nullable = false, precision = 14, scale = 2)
   private BigDecimal totalAmount = BigDecimal.ZERO;
 
+  /** 税率百分比，例如 13 表示 13%。订单金额按含税价录入。 */
+  @Column(name = "tax_rate", nullable = false, precision = 5, scale = 2)
+  @ColumnDefault("13")
+  private BigDecimal taxRate = BigDecimal.valueOf(13);
+
   @Column(length = 500)
   private String remark;
 
@@ -48,6 +54,8 @@ public class SalesOrder extends BaseEntity {
   public void setStatus(SalesOrderStatus status) { this.status = status; }
   public BigDecimal getTotalAmount() { return totalAmount; }
   public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
+  public BigDecimal getTaxRate() { return taxRate; }
+  public void setTaxRate(BigDecimal taxRate) { this.taxRate = taxRate; }
   public String getRemark() { return remark; }
   public void setRemark(String remark) { this.remark = remark; }
 }

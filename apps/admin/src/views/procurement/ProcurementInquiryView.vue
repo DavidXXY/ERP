@@ -286,6 +286,16 @@
             :options="supplierOptions"
           />
         </a-form-item>
+        <a-alert
+          type="info"
+          show-icon
+          style="margin-bottom: 12px"
+          message="可粘贴供应商报价单文字，用 AI 解析后回填单价、税率与交期，保存前必须人工核对。"
+        >
+          <template #action>
+            <a-button size="small" @click="openAiQuote">AI 解析报价单</a-button>
+          </template>
+        </a-alert>
         <a-table
           size="small"
           :data-source="quoteLineForm"
@@ -347,6 +357,44 @@
         <a-form-item label="付款条件">
           <a-input v-model:value="quoteForm.paymentTerms" />
         </a-form-item>
+      </a-form>
+    </a-modal>
+
+    <a-modal
+      v-model:open="aiQuoteOpen"
+      title="AI 解析供应商报价单"
+      width="720px"
+      :confirm-loading="aiQuoteLoading"
+      ok-text="解析并回填"
+      @ok="runAiQuote"
+    >
+      <a-form layout="vertical">
+        <a-form-item label="报价单文字">
+          <a-textarea
+            v-model:value="aiQuoteText"
+            :rows="10"
+            placeholder="粘贴供应商报价单的 OCR 文本或人工摘录，例如：物料名称、数量、含税单价、税率、交期、总价。"
+          />
+        </a-form-item>
+        <a-form-item label="本次询价物料">
+          <div class="ai-expected">
+            <a-tag v-for="line in quoteLineForm" :key="line.requestId"
+              >{{ line.partName }} × {{ line.quantity }}</a-tag
+            >
+          </div>
+        </a-form-item>
+        <a-alert
+          v-if="aiQuoteWarnings.length"
+          type="warning"
+          show-icon
+          :message="`解析提示：${aiQuoteWarnings.join('；')}`"
+        />
+        <a-alert
+          v-else
+          type="info"
+          show-icon
+          message="解析只生成草稿并回填到上方表单，不会直接保存报价。"
+        />
       </a-form>
     </a-modal>
 
@@ -483,16 +531,86 @@
               :title="item.fileName"
               :description="`${formatFileSize(item.sizeBytes)} · SHA-256 ${item.sha256.slice(0, 12)}…`"
             />
-            <a-button
-              type="link"
-              @click="api.downloadSupplierQuoteAttachment(item)"
-              >下载</a-button
-            >
+            <a-space>
+              <a-button
+                v-if="canParseAttachment(item.fileName)"
+                type="link"
+                :loading="aiAttachmentLoading"
+                @click="parseQuoteAttachment(item)"
+                >AI 解析</a-button
+              >
+              <a-button
+                type="link"
+                @click="api.downloadSupplierQuoteAttachment(item)"
+                >下载</a-button
+              >
+            </a-space>
           </a-list-item>
         </template>
         <template #empty><a-empty description="该报价没有附件" /></template>
       </a-list>
     </a-drawer>
+
+    <a-modal
+      v-model:open="aiAttachmentOpen"
+      title="AI 解析报价附件"
+      width="900px"
+      :footer="null"
+    >
+      <a-spin :spinning="aiAttachmentLoading">
+        <template v-if="aiAttachmentResult">
+          <a-descriptions bordered size="small" :column="2">
+            <a-descriptions-item label="附件">
+              {{ aiAttachmentResult.fileName }}
+            </a-descriptions-item>
+            <a-descriptions-item label="解析字数">
+              {{ aiAttachmentResult.textLength }}
+            </a-descriptions-item>
+            <a-descriptions-item label="供应商">
+              {{ aiAttachmentResult.data.supplierName || "未识别" }}
+            </a-descriptions-item>
+            <a-descriptions-item label="报价单号">
+              {{ aiAttachmentResult.data.quoteNo || "未识别" }}
+            </a-descriptions-item>
+            <a-descriptions-item label="有效期">
+              {{ aiAttachmentResult.data.validUntil || "未识别" }}
+            </a-descriptions-item>
+            <a-descriptions-item label="含税总价（元）">
+              {{ aiAttachmentResult.data.totalAmount ?? "未识别" }}
+            </a-descriptions-item>
+          </a-descriptions>
+          <a-alert
+            v-if="aiAttachmentResult.warnings.length"
+            type="warning"
+            show-icon
+            style="margin: 12px 0"
+            message="需要人工复核"
+          >
+            <template #description>
+              <div
+                v-for="(warning, index) in aiAttachmentResult.warnings"
+                :key="index"
+              >
+                {{ warning }}
+              </div>
+            </template>
+          </a-alert>
+          <a-table
+            size="small"
+            style="margin-top: 12px"
+            :pagination="false"
+            :data-source="aiAttachmentItems"
+            :columns="aiAttachmentColumns"
+          />
+          <a-alert
+            type="info"
+            show-icon
+            style="margin-top: 12px"
+            message="解析结果仅供核对，不会自动写入报价；请在报价弹窗中人工录入并保存。"
+          />
+        </template>
+      </a-spin>
+    </a-modal>
 
     <a-drawer
       v-model:open="clarificationsOpen"
@@ -542,6 +660,7 @@ import { useRouter } from "vue-router";
 import { message, Modal } from "ant-design-vue";
 import { useAuthStore } from "@/stores/auth";
 import * as api from "@/api/procurement";
+import { extractQuote, extractQuoteAttachment } from "@/api/extensions";
 import {
   sourcingMethodLabel,
   sourcingMethodOptions,
@@ -556,6 +675,33 @@ const requests = ref<api.PurchaseRequest[]>([]);
 const suppliers = ref<api.Supplier[]>([]);
 const inquiryOpen = ref(false);
 const quoteOpen = ref(false);
+const aiQuoteOpen = ref(false);
+const aiQuoteText = ref("");
+const aiQuoteLoading = ref(false);
+const aiQuoteWarnings = ref<string[]>([]);
+const attachmentQuote = ref<api.SupplierQuotation | null>(null);
+const aiAttachmentOpen = ref(false);
+const aiAttachmentLoading = ref(false);
+const aiAttachmentResult = ref<Awaited<
+  ReturnType<typeof extractQuoteAttachment>
+> | null>(null);
+const aiAttachmentItems = computed<Record<string, unknown>[]>(() => {
+  const items = aiAttachmentResult.value?.data.items;
+  return Array.isArray(items)
+    ? items.filter(
+        (item): item is Record<string, unknown> =>
+          !!item && typeof item === "object",
+      )
+    : [];
+});
+const aiAttachmentColumns = [
+  { title: "物料", dataIndex: "materialName", width: 240 },
+  { title: "数量", dataIndex: "quantity", width: 90 },
+  { title: "含税单价（元）", dataIndex: "unitPrice", width: 130 },
+  { title: "税率%", dataIndex: "taxRate", width: 90 },
+  { title: "金额（元）", dataIndex: "amount", width: 120 },
+  { title: "交期", dataIndex: "deliveryDate", width: 120 },
+];
 const inviteOpen = ref(false);
 const scoreOpen = ref(false);
 const deadlineOpen = ref(false);
@@ -752,6 +898,95 @@ function openQuote(inquiry: api.ProcurementInquiry) {
   quoteOpen.value = true;
 }
 
+function openAiQuote() {
+  aiQuoteText.value = "";
+  aiQuoteWarnings.value = [];
+  aiQuoteOpen.value = true;
+}
+
+function normalizeName(value?: string) {
+  return (value || "").replace(/[\s\-—_/（）()【】\[\]]/g, "").toLowerCase();
+}
+
+function findSupplierByName(name: string) {
+  const target = normalizeName(name);
+  if (!target) return undefined;
+  return suppliers.value.find((supplier) => {
+    const candidate = normalizeName(supplier.name);
+    return (
+      candidate === target ||
+      candidate.includes(target) ||
+      target.includes(candidate)
+    );
+  });
+}
+
+function applyAiQuote(data: Record<string, unknown>) {
+  const supplierName =
+    typeof data.supplierName === "string" ? data.supplierName : "";
+  const supplier = findSupplierByName(supplierName);
+  if (supplier) {
+    quoteForm.supplierId = supplier.id;
+  }
+  if (typeof data.validUntil === "string" && data.validUntil.length >= 10) {
+    quoteForm.validUntil = data.validUntil.slice(0, 10);
+  }
+  const rawItems = Array.isArray(data.items) ? data.items : [];
+  const items = rawItems.filter(
+    (item): item is Record<string, unknown> =>
+      !!item && typeof item === "object",
+  );
+  for (const item of items) {
+    const materialName =
+      typeof item.materialName === "string" ? item.materialName : "";
+    const target = normalizeName(materialName);
+    let line = quoteLineForm.value.find((candidate) => {
+      const name = normalizeName(candidate.partName);
+      return target && name && (name.includes(target) || target.includes(name));
+    });
+    if (!line && items.length === 1 && quoteLineForm.value.length === 1) {
+      line = quoteLineForm.value[0];
+    }
+    if (!line) continue;
+    const unitPrice = Number(item.unitPrice);
+    if (Number.isFinite(unitPrice) && unitPrice > 0) line.unitPrice = unitPrice;
+    const taxRate = Number(item.taxRate);
+    if (Number.isFinite(taxRate) && taxRate >= 0 && taxRate <= 100) {
+      line.taxRate = taxRate;
+    }
+    if (
+      typeof item.deliveryDate === "string" &&
+      item.deliveryDate.length >= 10
+    ) {
+      line.deliveryDate = item.deliveryDate.slice(0, 10);
+    }
+  }
+}
+
+async function runAiQuote() {
+  if (!aiQuoteText.value.trim()) {
+    message.warning("请先粘贴报价单文字");
+    return;
+  }
+  aiQuoteLoading.value = true;
+  try {
+    const result = await extractQuote(
+      aiQuoteText.value,
+      quoteLineForm.value.map(
+        (line) => `${line.partName ?? ""} × ${line.quantity}`,
+      ),
+    );
+    aiQuoteWarnings.value = result.warnings || [];
+    applyAiQuote(result.data);
+    aiQuoteOpen.value = false;
+    message.success("已解析并回填，请核对单价、税率与交期后再保存");
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : "AI 解析失败");
+  } finally {
+    aiQuoteLoading.value = false;
+  }
+}
+
 async function saveInquiry() {
   if (!inquiryForm.requestId || !inquiryForm.title.trim()) {
     message.warning("请选择采购申请并填写询价主题");
@@ -892,7 +1127,24 @@ async function saveMinQuotes() {
   }
 }
 
+function canParseAttachment(fileName: string) {
+  return /\.(pdf|docx|xlsx|xls|txt|csv)$/i.test(fileName || "");
+}
+
+async function parseQuoteAttachment(item: api.SupplierQuoteAttachment) {
+  aiAttachmentLoading.value = true;
+  try {
+    aiAttachmentResult.value = await extractQuoteAttachment(item.id);
+    aiAttachmentOpen.value = true;
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : "附件解析失败");
+  } finally {
+    aiAttachmentLoading.value = false;
+  }
+}
+
 async function openQuoteAttachments(quote: api.SupplierQuotation) {
+  attachmentQuote.value = quote;
   attachmentsOpen.value = true;
   attachmentsLoading.value = true;
   try {

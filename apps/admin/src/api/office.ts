@@ -694,3 +694,43 @@ export const listNotificationDeliveries = () =>
     method: "GET",
     url: "/office/notification-channels/deliveries",
   });
+
+export type UnifiedApprovalItem = {
+  sourceType: "OA" | "PROJECT" | "QUOTE" | "CONTRACT_CHANGE";
+  id: string;
+  code: string;
+  title: string;
+  approvalType?: string;
+  amount?: number;
+  applicantName?: string;
+  submittedAt?: string;
+  status: string;
+  detailPath: string;
+};
+
+export function listUnifiedApprovals() {
+  return request<UnifiedApprovalItem[]>({
+    method: "GET",
+    url: "/office/approvals/unified",
+  });
+}
+
+export type UnifiedApprovalDecisionResult = {
+  sourceType: string;
+  id: string;
+  status: string;
+  message: string;
+};
+
+export function decideUnifiedApproval(
+  sourceType: string,
+  id: string,
+  decision: "APPROVED" | "REJECTED",
+  comment = "",
+) {
+  return request<UnifiedApprovalDecisionResult>({
+    method: "POST",
+    url: `/office/approvals/unified/${sourceType}/${id}/decision`,
+    data: { decision, comment },
+  });
+}

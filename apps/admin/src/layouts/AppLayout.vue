@@ -43,6 +43,14 @@
           <span>跨部门协同中心</span>
         </a-menu-item>
 
+        <a-menu-item
+          v-if="auth.can('office:approval:view')"
+          key="/office/unified-approvals"
+        >
+          <template #icon><AuditOutlined /></template>
+          <span>统一待办</span>
+        </a-menu-item>
+
         <a-sub-menu v-if="canAccessCrm" key="crm">
           <template #icon><TeamOutlined /></template>
           <template #title>CRM</template>
@@ -77,6 +85,9 @@
             v-if="auth.can('crm:receivable:view')"
             key="/crm/receivables"
             >合同应收</a-menu-item
+          >
+          <a-menu-item v-if="auth.can('crm:credit:manage')" key="/crm/credit"
+            >客户信用</a-menu-item
           >
         </a-sub-menu>
 
@@ -192,6 +203,11 @@
             v-if="auth.can('qualification:warning:view')"
             key="/qualification/warnings"
             >预警中心</a-menu-item
+          >
+          <a-menu-item
+            v-if="auth.can('qualification:view')"
+            key="/qualification/ai"
+            >AI 资质抽取</a-menu-item
           >
         </a-sub-menu>
         <a-sub-menu v-if="canAccessOffice" key="office">

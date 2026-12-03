@@ -18,7 +18,7 @@ export type SalesOrderLine = {
   unitPrice: number;
   amount: number;
   shippedQty: number;
-  returnableQty: number;
+  returnedQty: number;
 };
 
 export type SalesOrder = {
@@ -28,6 +28,7 @@ export type SalesOrder = {
   customerName?: string;
   status: SalesOrderStatus;
   totalAmount: number;
+  taxRate: number;
   orderDate: string;
   remark?: string;
   lines: SalesOrderLine[];
@@ -37,9 +38,11 @@ export type SalesShipmentLine = {
   id: string;
   partId: string;
   partName?: string;
+  orderLineId: string;
   quantity: number;
   unitCost: number;
   amount: number;
+  returnedQty: number;
 };
 
 export type SalesShipment = {
@@ -54,6 +57,15 @@ export type SalesShipment = {
   lines: SalesShipmentLine[];
 };
 
+export type SalesReturnLine = {
+  id: string;
+  shipmentLineId: string;
+  partId: string;
+  partName?: string;
+  quantity: number;
+  unitCost: number;
+};
+
 export type SalesReturn = {
   id: string;
   code: string;
@@ -63,20 +75,14 @@ export type SalesReturn = {
   returnDate: string;
   totalAmount: number;
   reason?: string;
-  lines: Array<{
-    id: string;
-    partId: string;
-    partName?: string;
-    quantity: number;
-    unitCost: number;
-    amount: number;
-  }>;
+  lines: SalesReturnLine[];
 };
 
 export type CreateSalesOrderPayload = {
   code?: string;
   customerId: string;
   orderDate: string;
+  taxRate?: number;
   remark?: string;
   lines: Array<{ partId: string; quantity: number; unitPrice: number }>;
 };
@@ -91,10 +97,10 @@ export type CreateSalesShipmentPayload = {
 
 export type CreateSalesReturnPayload = {
   code?: string;
-  orderId: string;
+  shipmentId: string;
   returnDate: string;
   reason?: string;
-  lines: Array<{ orderLineId: string; quantity: number }>;
+  lines: Array<{ shipmentLineId: string; quantity: number }>;
 };
 
 export function listSalesOrders() {
@@ -155,21 +161,22 @@ export type StocktakeLine = {
   bookQty: number;
   actualQty: number;
   difference: number;
+  unitCost: number;
+  remark?: string;
 };
 
 export type Stocktake = {
   id: string;
   code: string;
-  warehouse?: string;
+  countDate: string;
   status: StocktakeStatus;
-  totalDifference?: number;
   lines: StocktakeLine[];
   remark?: string;
 };
 
 export type CreateStocktakePayload = {
   code?: string;
-  warehouse?: string;
+  countDate: string;
   remark?: string;
   partIds?: string[];
 };
@@ -187,10 +194,14 @@ export function createStocktake(payload: CreateStocktakePayload) {
     data: payload,
   });
 }
-export function updateStocktakeLine(lineId: string, actualQty: number) {
-  return request<StocktakeLine>({
+export function updateStocktakeLine(
+  stocktakeId: string,
+  lineId: string,
+  actualQty: number,
+) {
+  return request<Stocktake>({
     method: "PUT",
-    url: `/inventory/stocktakes/lines/${lineId}`,
+    url: `/inventory/stocktakes/${stocktakeId}/lines/${lineId}`,
     data: { actualQty },
   });
 }
@@ -431,18 +442,80 @@ export type FixedAsset = {
   id: string;
   code: string;
   name: string;
-  category: string;
+  category?: string;
   originalValue: number;
+  residualValue: number;
+  usefulLifeMonths: number;
+  monthlyDepreciation: number;
   accumulatedDepreciation: number;
   netValue: number;
   status: string;
+  location?: string;
+  custodian?: string;
   acquisitionDate?: string;
+  lastDepreciatedPeriod?: string;
+};
+
+export type CreateFixedAssetPayload = {
+  name: string;
+  category?: string;
+  acquisitionDate?: string;
+  originalValue: number;
+  residualValue: number;
+  usefulLifeMonths: number;
+  location?: string;
+  custodian?: string;
 };
 
 export function listFixedAssets() {
   return requestAllPages<FixedAsset>({
     method: "GET",
     url: "/fixedassets/assets",
+  });
+}
+export function createFixedAsset(payload: CreateFixedAssetPayload) {
+  return request<FixedAsset>({
+    method: "POST",
+    url: "/fixedassets/assets",
+    data: payload,
+  });
+}
+export function runDepreciation(period: string) {
+  return request<{
+    id: string;
+    code: string;
+    period: string;
+    totalAmount: number;
+  }>({
+    method: "POST",
+    url: "/fixedassets/depreciations",
+    data: { period },
+  });
+}
+export function transferFixedAsset(payload: {
+  assetId: string;
+  toLocation?: string;
+  toCustodian?: string;
+  transferDate: string;
+  remark?: string;
+}) {
+  return request({
+    method: "POST",
+    url: "/fixedassets/transfers",
+    data: payload,
+  });
+}
+export function disposeFixedAsset(payload: {
+  assetId: string;
+  disposalDate: string;
+  method?: string;
+  proceeds: number;
+  remark?: string;
+}) {
+  return request({
+    method: "POST",
+    url: "/fixedassets/disposals",
+    data: payload,
   });
 }
 
@@ -453,15 +526,29 @@ export type PayrollRun = {
   id: string;
   code: string;
   period: string;
-  grossAmount: number;
-  netAmount: number;
-  socialAmount: number;
-  taxAmount: number;
+  runDate: string;
+  totalGross: number;
+  totalSocial: number;
+  totalTax: number;
+  totalNet: number;
   status: string;
 };
 
 export function listPayrollRuns() {
   return requestAllPages<PayrollRun>({ method: "GET", url: "/payroll/runs" });
+}
+export function runPayroll(period: string) {
+  return request<PayrollRun>({
+    method: "POST",
+    url: "/payroll/runs",
+    data: { period },
+  });
+}
+export function payPayroll(period: string) {
+  return request<PayrollRun>({
+    method: "POST",
+    url: `/payroll/runs/${period}/pay`,
+  });
 }
 
 // ============================================================
@@ -530,5 +617,62 @@ export function createIntercompanyTransaction(payload: {
     method: "POST",
     url: "/finance/intercompany-transactions",
     data: payload,
+  });
+}
+
+// ============================================================
+// AI 资质抽取 (ai)
+// ============================================================
+export type AiStatus = {
+  enabled: boolean;
+  configured: boolean;
+  model: string;
+};
+
+export type QualificationExtraction = {
+  scene: string;
+  model: string;
+  data: Record<string, unknown>;
+  warnings: string[];
+  latencyMs: number;
+  invokedAt: string;
+};
+
+export function getAiStatus() {
+  return request<AiStatus>({ method: "GET", url: "/ai/status" });
+}
+
+export function extractQualification(text: string) {
+  return request<QualificationExtraction>({
+    method: "POST",
+    url: "/ai/qualifications/extract",
+    data: { text },
+  });
+}
+
+export type QuoteExtraction = QualificationExtraction;
+
+export type QuoteAttachmentExtraction = QuoteExtraction & {
+  fileName: string;
+  textLength: number;
+  truncated: boolean;
+};
+
+export function extractQuoteAttachment(
+  attachmentId: string,
+  expectedItems: string[] = [],
+) {
+  return request<QuoteAttachmentExtraction>({
+    method: "POST",
+    url: "/ai/quotes/extract-attachment",
+    data: { attachmentId, expectedItems },
+  });
+}
+
+export function extractQuote(text: string, expectedItems: string[]) {
+  return request<QuoteExtraction>({
+    method: "POST",
+    url: "/ai/quotes/extract",
+    data: { text, expectedItems },
   });
 }

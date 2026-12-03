@@ -165,6 +165,12 @@ const rootRoutes: RouteRecordRaw[] = [
       permission: "crm:receivable:view",
     },
   },
+  {
+    path: "crm/credit",
+    name: "crm-credit",
+    component: () => import("@/views/crm/CreditView.vue"),
+    meta: { title: "客户信用", permission: "crm:credit:manage" },
+  },
   { path: "crm/profiles", redirect: "/crm/customers" },
   // Procurement
   { path: "procurement", redirect: "/procurement/requests" },
@@ -495,6 +501,12 @@ const rootRoutes: RouteRecordRaw[] = [
       permission: "qualification:company:view",
     },
   },
+  {
+    path: "qualification/ai",
+    name: "qualification-ai",
+    component: () => import("@/views/qualification/AiQualificationView.vue"),
+    meta: { title: "AI 资质抽取", permission: "qualification:view" },
+  },
   { path: "qualification/employees", redirect: "/hr?tab=employees" },
   { path: "qualification/certificates", redirect: "/hr?tab=certificates" },
   {
@@ -525,6 +537,12 @@ const rootRoutes: RouteRecordRaw[] = [
     name: "office-approval-detail",
     component: () => import("@/views/office/ApprovalDetailView.vue"),
     meta: { title: "审批详情", permission: "office:approval:view" },
+  },
+  {
+    path: "office/unified-approvals",
+    name: "office-unified-approvals",
+    component: () => import("@/views/office/UnifiedApprovalView.vue"),
+    meta: { title: "统一待办", permission: "office:approval:view" },
   },
   {
     path: "office/expenses",

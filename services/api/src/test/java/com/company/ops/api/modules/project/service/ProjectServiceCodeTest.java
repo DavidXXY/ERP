@@ -72,6 +72,7 @@ class ProjectServiceCodeTest {
   @Mock private DeleteGovernanceService deleteGovernanceService;
   @Mock private SystemUserRepository userRepository;
   @Mock private SystemNotificationRepository notificationRepository;
+  @Mock private ProjectNotificationService projectNotificationService;
   @Mock private CodeGenerator codeGenerator;
   @Mock private OfficeDocumentService documentService;
 
@@ -211,10 +212,7 @@ class ProjectServiceCodeTest {
         com.company.ops.api.modules.project.domain.ProjectApprovalStatus.PENDING);
     assertThat(parent.getContractAmount()).isEqualByComparingTo("120000");
     verify(projectRepository, times(2)).save(any(Project.class));
-    ArgumentCaptor<SystemNotification> notificationCaptor = ArgumentCaptor.forClass(SystemNotification.class);
-    verify(notificationRepository).save(notificationCaptor.capture());
-    assertThat(notificationCaptor.getValue().getTargetUserId()).isEqualTo(managerId);
-    assertThat(notificationCaptor.getValue().getRelatedId()).isEqualTo(saved.getId());
+    verify(projectNotificationService).childProjectCreated(saved, parent, order);
   }
 
   private void stubCreate(UUID customerId, ServiceContract contract) {

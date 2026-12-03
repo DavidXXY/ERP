@@ -85,6 +85,7 @@ class ProjectServiceWorkflowEnhancementTest {
   @Mock private DeleteGovernanceService deleteGovernanceService;
   @Mock private SystemUserRepository userRepository;
   @Mock private SystemNotificationRepository notificationRepository;
+  @Mock private ProjectNotificationService projectNotificationService;
   @Mock private CodeGenerator codeGenerator;
   @Mock private OfficeDocumentService documentService;
   @InjectMocks private ProjectService service;

@@ -1,20 +1,26 @@
 import { http, request } from "./http";
 import type { ProjectCostCategory } from "./project";
 
+export type CollaborationPeriodLock = {
+  id: string;
+  yearMonth: string;
+  lockedByName?: string;
+};
+
 export type CollaborationOverview = {
   cards: Record<string, number>;
-  todos: any[];
-  handovers: any[];
-  budgets: any[];
-  financialMilestones: any[];
-  procurementReconciliation: any[];
-  staffAssignments: any[];
-  responsibilities: any[];
-  timesheets: any[];
-  resourceLoads: any[];
-  budgetVersions: any[];
-  periodLocks: any[];
-  actionLogs: any[];
+  todos: CollaborationTodo[];
+  handovers: unknown[];
+  budgets: unknown[];
+  financialMilestones: unknown[];
+  procurementReconciliation: unknown[];
+  staffAssignments: unknown[];
+  responsibilities: unknown[];
+  timesheets: unknown[];
+  resourceLoads: unknown[];
+  budgetVersions: unknown[];
+  periodLocks: CollaborationPeriodLock[];
+  actionLogs: unknown[];
   managementDashboard: Record<string, number>;
 };
 export type CollaborationReferences = {
@@ -56,17 +62,17 @@ export async function getCollaborationReferences() {
   return rows[0] || { users: [], departments: [], projects: [] };
 }
 export const acceptProjectHandover = (id: string, data: { comment?: string }) =>
-  request<any>({
+  request<unknown>({
     method: "POST",
     url: `/collaboration/handovers/${id}/accept`,
     data,
   });
-export const saveProjectHandover = (data: any) =>
-  request<any>({ method: "POST", url: "/collaboration/handovers", data });
+export const saveProjectHandover = (data: Record<string, unknown>) =>
+  request<unknown>({ method: "POST", url: "/collaboration/handovers", data });
 export const uploadHandoverMaterial = (id: string, file: File) => {
   const data = new FormData();
   data.append("file", file);
-  return request<any>({
+  return request<unknown>({
     method: "POST",
     url: `/collaboration/handovers/${id}/materials`,
     data,
@@ -79,7 +85,7 @@ export const saveResponsibility = (data: {
   departmentId?: string;
   collaboratorDepartmentIds: string[];
 }) =>
-  request<any>({
+  request<unknown>({
     method: "POST",
     url: "/collaboration/responsibilities",
     data,
@@ -93,39 +99,39 @@ export const assignProjectStaff = (data: {
   allocationPercent: number;
   startDate: string;
   endDate: string;
-}) => request<any>({ method: "POST", url: "/collaboration/staff", data });
+}) => request<unknown>({ method: "POST", url: "/collaboration/staff", data });
 export const recordProjectHours = (id: string, actualHours: number) =>
-  request<any>({
+  request<unknown>({
     method: "PUT",
     url: `/collaboration/staff/${id}/hours`,
     data: { actualHours },
   });
-export const actOnCollaborationTodo = (type: string, id: string, data: any) =>
-  request<any>({
+export const actOnCollaborationTodo = (type: string, id: string, data: Record<string, unknown>) =>
+  request<unknown>({
     method: "POST",
     url: `/collaboration/todos/${type}/${id}/actions`,
     data,
   });
-export const submitTimesheet = (data: any) =>
-  request<any>({ method: "POST", url: "/collaboration/timesheets", data });
+export const submitTimesheet = (data: Record<string, unknown>) =>
+  request<unknown>({ method: "POST", url: "/collaboration/timesheets", data });
 export const reviewTimesheet = (
   id: string,
   decision: string,
   comment?: string,
 ) =>
-  request<any>({
+  request<unknown>({
     method: "POST",
     url: `/collaboration/timesheets/${id}/review`,
     data: { decision, comment },
   });
 export const lockTimesheetPeriod = (yearMonth: string, reason: string) =>
-  request<any>({
+  request<unknown>({
     method: "POST",
     url: "/collaboration/timesheet-period-locks",
     data: { yearMonth, reason },
   });
 export const unlockTimesheetPeriod = (yearMonth: string, comment?: string) =>
-  request<any>({
+  request<unknown>({
     method: "DELETE",
     url: `/collaboration/timesheet-period-locks/${yearMonth}`,
     params: { comment },
@@ -136,13 +142,13 @@ export const requestBudgetChange = (data: {
   items: Array<{ category: ProjectCostCategory; plannedAmount: number }>;
   reason: string;
 }) =>
-  request<any>({ method: "POST", url: "/collaboration/budget-changes", data });
+  request<unknown>({ method: "POST", url: "/collaboration/budget-changes", data });
 export const reviewBudgetChange = (
   id: string,
   decision: string,
   comment?: string,
 ) =>
-  request<any>({
+  request<unknown>({
     method: "POST",
     url: `/collaboration/budget-changes/${id}/review`,
     data: { decision, comment },

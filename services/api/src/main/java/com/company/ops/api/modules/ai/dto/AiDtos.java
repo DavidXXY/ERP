@@ -44,6 +44,16 @@ public final class AiDtos {
       long latencyMs,
       OffsetDateTime invokedAt) {}
 
+  public record PurchaseDraftRequest(String text) {}
+
+  public record PurchaseDraftResponse(
+      String scene,
+      String model,
+      Map<String, Object> data,
+      List<String> warnings,
+      long latencyMs,
+      OffsetDateTime invokedAt) {}
+
   public record KnowledgeIngestRequest(
       String title, String content, String sourceType, String sourceNo, String tags) {}
 

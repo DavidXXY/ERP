@@ -44,3 +44,19 @@ export const createAiKnowledge = (payload: {
 
 export const askAi = (question: string) =>
   request<AiAskResult>({ method: "POST", url: "/ai/ask", data: { question } });
+
+export type PurchaseDraftResult = {
+  scene: string;
+  model: string;
+  data: Record<string, unknown>;
+  warnings: string[];
+  latencyMs: number;
+  invokedAt: string;
+};
+
+export const draftPurchaseRequest = (text: string) =>
+  request<PurchaseDraftResult>({
+    method: "POST",
+    url: "/ai/purchase-requests/draft",
+    data: { text },
+  });

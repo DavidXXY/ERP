@@ -186,6 +186,18 @@
       :confirm-loading="saving"
       @ok="handleCreate"
     >
+      <a-alert
+        type="info"
+        show-icon
+        message="可以用一句话描述需求，让 AI 先填草稿，再人工核对。"
+        class="section-alert"
+      >
+        <template #action>
+          <a-button size="small" :loading="aiLoading" @click="openAiDraft">
+            AI 生成草稿
+          </a-button>
+        </template>
+      </a-alert>
       <a-form ref="formRef" :model="form" :rules="rules" layout="vertical">
         <a-row :gutter="16">
           <a-col :span="12">
@@ -273,6 +285,26 @@
           :message="`预计采购金额（含税，元）${formatMoney(estimatedAmount)}。创建后可立即上传图纸、照片和规格书。`"
         />
       </a-form>
+    </a-modal>
+
+    <a-modal
+      v-model:open="aiOpen"
+      title="AI 生成采购申请草稿"
+      :confirm-loading="aiLoading"
+      ok-text="解析并回填"
+      @ok="applyAiDraft"
+    >
+      <a-textarea
+        v-model:value="aiText"
+        :rows="4"
+        placeholder="例如：采购 20 个 6204 轴承，产线备件，12 月 20 日前到货"
+      />
+      <a-alert
+        class="section-alert"
+        type="warning"
+        show-icon
+        message="AI 只生成草稿，不会保存；请核对物料、数量、价格与日期后再提交。"
+      />
     </a-modal>
 
     <a-modal
@@ -451,6 +483,7 @@ import {
   uploadDocument,
   type DocumentRecord,
 } from "@/api/office";
+import { draftPurchaseRequest } from "@/api/ai";
 import { useAuthStore } from "@/stores/auth";
 import {
   getErrorMessage,
@@ -484,6 +517,9 @@ const requests = ref<PurchaseRequest[]>([]);
 const projects = ref<ProcurementCostTargetOption[]>([]);
 const departments = ref<ProcurementCostTargetOption[]>([]);
 const createOpen = ref(false);
+const aiOpen = ref(false);
+const aiLoading = ref(false);
+const aiText = ref("");
 const importOpen = ref(false);
 const documentOpen = ref(false);
 const formRef = ref();
@@ -677,6 +713,50 @@ function openImport() {
   });
   importFile.value = null;
   importOpen.value = true;
+}
+
+function openAiDraft() {
+  aiText.value = "";
+  aiOpen.value = true;
+}
+
+function aiNumber(value: unknown): number | undefined {
+  const numeric = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(numeric) ? numeric : undefined;
+}
+
+function aiTextValue(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+async function applyAiDraft() {
+  if (!aiText.value.trim()) {
+    message.warning("请先描述采购需求");
+    return;
+  }
+  aiLoading.value = true;
+  try {
+    const result = await draftPurchaseRequest(aiText.value.trim());
+    const data = result.data || {};
+    form.materialName = aiTextValue(data.materialName) || form.materialName;
+    form.materialSpec = aiTextValue(data.materialSpec);
+    form.unit = aiTextValue(data.unit) || form.unit;
+    form.quantity = aiNumber(data.quantity) ?? form.quantity;
+    form.unitPrice = aiNumber(data.unitPrice) ?? form.unitPrice;
+    form.taxRate = aiNumber(data.taxRate) ?? form.taxRate;
+    form.requiredDate = aiTextValue(data.requiredDate);
+    form.reason = aiTextValue(data.reason);
+    aiOpen.value = false;
+    if (result.warnings.length) {
+      message.warning(result.warnings.join("；"));
+    } else {
+      message.success("已回填草稿，请核对后提交");
+    }
+  } catch (error: unknown) {
+    message.error(getErrorMessage(error, "AI 解析失败"));
+  } finally {
+    aiLoading.value = false;
+  }
 }
 
 async function handleCreate() {

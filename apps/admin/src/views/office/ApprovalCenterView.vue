@@ -76,7 +76,7 @@
         :data-source="filteredList"
         :loading="loading"
         :pagination="{ pageSize: 10 }"
-        :row-key="(r: any) => r._key"
+        row-key="_key"
         :scroll="{ x: 1350 }"
       >
         <template #bodyCell="{ column, record }">

@@ -23,7 +23,7 @@
         :data-source="outsourcing"
         :loading="loading"
         :pagination="{ pageSize: 10 }"
-        :row-key="(r: any) => r.id"
+        row-key="id"
         :scroll="{ x: 1300 }"
       >
         <template #bodyCell="{ column, record }">
@@ -169,6 +169,7 @@ import {
   type Outsource,
   type OutsourceStatus,
 } from "@/api/office";
+import type { OfficeReferences } from "@/api/office";
 import { useAuthStore } from "@/stores/auth";
 import ApprovalCenterView from "@/views/office/ApprovalCenterView.vue";
 const auth = useAuthStore();
@@ -176,11 +177,7 @@ const router = useRouter();
 const loading = ref(false);
 const saving = ref(false);
 const outsourcing = ref<Outsource[]>([]);
-const references = reactive({
-  suppliers: [],
-  projects: [],
-  workOrders: [],
-} as any);
+const references = reactive<OfficeReferences>({ suppliers: [], projects: [], workOrders: [], users: [] });
 const approvalCenterRef = ref<InstanceType<typeof ApprovalCenterView>>();
 const outsourceOpen = ref(false);
 const outsourceCompleteOpen = ref(false);
@@ -218,19 +215,19 @@ const outsourceRules = {
 };
 const outsourceCompleteRules = { acceptanceNote: [{ required: true }] };
 const supplierOptions = computed(() =>
-  references.suppliers.map((i: any) => ({
+  references.suppliers.map((i) => ({
     label: i.code + " · " + i.name,
     value: i.id,
   })),
 );
 const projectOptions = computed(() =>
-  references.projects.map((i: any) => ({
+  references.projects.map((i) => ({
     label: i.code + " · " + i.name,
     value: i.id,
   })),
 );
 const workOrderOptions = computed(() =>
-  references.workOrders.map((i: any) => ({
+  references.workOrders.map((i) => ({
     label: i.code + " · " + i.title,
     value: i.id,
   })),

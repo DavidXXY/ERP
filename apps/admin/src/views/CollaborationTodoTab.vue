@@ -140,7 +140,7 @@
                 <a-button type="link" size="small">协同操作</a-button>
                 <template #overlay
                   ><a-menu
-                    @click="({ key }: any) => openTodoAction(record, key)"
+                    @click="openTodoAction(record, $event.key)"
                   >
                     <a-menu-item key="COMPLETE">完成</a-menu-item
                     ><a-menu-item key="REOPEN">重新打开</a-menu-item>
@@ -206,7 +206,7 @@
               <a-button>协同操作</a-button>
               <template #overlay
                 ><a-menu
-                  @click="({ key }: any) => openTodoAction(selectedTodo!, key)"
+                  @click="openTodoAction(selectedTodo!, $event.key)"
                 >
                   <a-menu-item key="COMPLETE">完成</a-menu-item
                   ><a-menu-item key="REOPEN">重新打开</a-menu-item>

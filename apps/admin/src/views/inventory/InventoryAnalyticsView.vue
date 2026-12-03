@@ -92,7 +92,7 @@
                 :data-source="lowStockItems"
                 :columns="lowStockColumns"
                 :pagination="false"
-                :row-key="(r: any) => r.partCode"
+                row-key="partCode"
               >
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.key === 'name'"
@@ -119,7 +119,7 @@
             :data-source="replenishmentSuggestions"
             :columns="replenishmentColumns"
             :pagination="{ pageSize: 6 }"
-            :row-key="(r: any) => r.partId"
+            row-key="partId"
             :scroll="{ x: 920 }"
             :row-selection="{
               selectedRowKeys,
@@ -209,7 +209,7 @@
           :data-source="convertLines"
           :columns="convertLineColumns"
           :pagination="false"
-          :row-key="(r: any) => r.partId"
+          row-key="partId"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'part'"

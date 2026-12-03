@@ -293,7 +293,7 @@
             v-model:value="form.reportDate"
             value-format="YYYY-MM-DD"
             :allow-clear="false"
-            :disabled-date="(d: any) => d && d.getTime() > Date.now()"
+            :disabled-date="(d: Date) => d && d.getTime() > Date.now()"
             style="width: 100%"
           />
         </a-form-item>

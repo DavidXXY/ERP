@@ -118,7 +118,7 @@
           <a-table
             :row-selection="{
               selectedRowKeys: selectedRequestKeys,
-              onChange: (keys: any) => (selectedRequestKeys.values = keys),
+              onChange: (keys: string[]) => (selectedRequestKeys = keys),
             }"
             :columns="requestColumns"
             :data-source="purchaseRequests"
@@ -1288,7 +1288,7 @@ function handleExportRequests() {
     "申请人",
     "说明",
   ];
-  const rows = purchaseRequests.value.map((r: any) => [
+  const rows = purchaseRequests.value.map((r) => [
     r.code || "",
     r.materialName || "",
     r.materialSpec || "",

@@ -403,7 +403,7 @@ const riskCount = computed(
     ).length,
 );
 
-async function handleDeleteContract(record: any) {
+async function handleDeleteContract(record: { id: string }) {
   try {
     await deleteContract(record.id);
     message.success("合同已删除");

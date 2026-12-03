@@ -183,7 +183,7 @@ export type PurchaseOrder = {
   code?: string;
   orderedAt?: string;
   createdAt?: string;
-  orderItems?: any[];
+  orderItems?: unknown[];
   totalAmount?: number;
   amount?: number;
   supplierId: string;

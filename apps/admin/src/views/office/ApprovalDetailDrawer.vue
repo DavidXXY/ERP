@@ -16,7 +16,7 @@
             approval.sourceNo || "-"
           }}</a-descriptions-item>
           <a-descriptions-item label="金额（元，税价随来源单据）">{{
-            formatMoney(approval.amount)
+            formatMoney(approval.amount ?? 0)
           }}</a-descriptions-item>
           <a-descriptions-item label="申请人">{{
             approval.applicantName || "-"
@@ -94,7 +94,7 @@
           :columns="expenseLineColumns"
           :data-source="expenseDetail(approval)?.lines"
           :pagination="false"
-          :row-key="(line: any) => line.id || line.lineNo"
+          :row-key="expenseLineKey"
         >
           <template #bodyCell="{ column, record: line }">
             <template v-if="column.key === 'expenseType'">{{
@@ -163,7 +163,7 @@
         <a-card size="small" title="审批流节点">
           <ApprovalProgressFlow
             v-if="approval.nodes?.length"
-            :steps="officeApprovalProgressSteps(approval)"
+            :steps="officeApprovalProgressSteps(approval as unknown as Approval)"
           />
           <a-empty v-else description="暂无审批节点" />
         </a-card>
@@ -283,19 +283,20 @@ import {
   expenseTypeLabel,
   formatMoney,
 } from "./approvalFormat";
+import type { MergedOfficeItem } from "./approvalItemTypes";
 import type { ApprovalProcessPayload } from "./composables/useApprovalActions";
 
 const props = defineProps<{
   open: boolean;
   saving: boolean;
-  approval: any;
+  approval: MergedOfficeItem;
 }>();
 const emit = defineEmits<{
   (e: "update:open", v: boolean): void;
   (e: "process", v: ApprovalProcessPayload): void;
   (e: "withdraw"): void;
   (e: "resubmit"): void;
-  (e: "open-process", v: any): void;
+  (e: "open-process", v: MergedOfficeItem): void;
 }>();
 
 const auth = useAuthStore();
@@ -349,17 +350,21 @@ async function handleDetailProcess() {
   emit("process", { ...detailProcessForm });
 }
 
-function isExpenseApproval(record: any) {
+function expenseLineKey(line: { id?: string; lineNo?: number }) {
+  return line.id || line.lineNo || "";
+}
+
+function isExpenseApproval(record: MergedOfficeItem) {
   return record.approvalType === "EXPENSE";
 }
 
-function expenseDetail(record: any) {
+function expenseDetail(record: MergedOfficeItem) {
   return record.sourceDetail as Expense | null | undefined;
 }
 
-function sealAttachments(record: any): DocumentRecord[] {
+function sealAttachments(record: MergedOfficeItem): DocumentRecord[] {
   return record.approvalType === "SEAL"
-    ? record.sourceDetail?.attachments || []
+    ? ((record.sourceDetail as { attachments?: DocumentRecord[] } | null)?.attachments || [])
     : [];
 }
 
@@ -370,8 +375,8 @@ function formatFileSize(value?: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function sourceDetailLines(record: any) {
-  const detail = record.sourceDetail || {};
+function sourceDetailLines(record: MergedOfficeItem) {
+  const detail = (record.sourceDetail || {}) as Record<string, unknown>;
   const lines = Object.entries(detail)
     .filter(
       ([key, value]) =>
@@ -522,7 +527,7 @@ function officeApprovalProgressSteps(item: Approval): ApprovalProgressStep[] {
   return steps;
 }
 
-function isCurrentApplicant(item: any) {
+function isCurrentApplicant(item: { applicantName?: string } | null | undefined) {
   return Boolean(
     item?.applicantName && item.applicantName === auth.user?.displayName,
   );

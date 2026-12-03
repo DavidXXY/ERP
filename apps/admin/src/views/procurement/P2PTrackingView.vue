@@ -80,7 +80,7 @@
         :columns="matchingColumns"
         :loading="loading"
         :pagination="{ pageSize: 8 }"
-        :row-key="(r: any) => r.orderId"
+        row-key="orderId"
         size="middle"
         :scroll="{ x: 1120 }"
       >
@@ -139,7 +139,7 @@
         :columns="p2pColumns"
         :loading="loading"
         :pagination="{ pageSize: 10 }"
-        :row-key="(r: any) => r.id"
+        row-key="id"
         size="middle"
         :scroll="{ x: 980 }"
       >

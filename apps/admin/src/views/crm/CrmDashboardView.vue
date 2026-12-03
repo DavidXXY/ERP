@@ -1209,7 +1209,15 @@ async function loadData() {
       .sort((a, b) => b.won - a.won || b.amount - a.amount);
 
     // Pending items
-    const todos: any[] = [];
+    type DashboardTodo = {
+      id: string;
+      type: string;
+      desc: string;
+      time: string;
+      color: string;
+      link: string;
+    };
+    const todos: DashboardTodo[] = [];
     const pendingQuotes = quotes.filter((q) => q.status === "PENDING_APPROVAL");
     pendingQuotes.forEach((q) =>
       todos.push({

@@ -557,7 +557,7 @@ function handleExportCsv() {
     "状态",
     "发票号",
   ];
-  const rows = items.value.map((r: any) => receivableRowToCsv(r));
+  const rows = items.value.map((r) => receivableRowToCsv(r));
   downloadCsv("合同应收.csv", headers, rows);
 }
 

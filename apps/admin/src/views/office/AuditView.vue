@@ -26,9 +26,9 @@
           pageSize: size,
           total,
           showSizeChanger: true,
-          showTotal: (t: any) => '共 ' + t + ' 条',
+          showTotal: (t: number) => '共 ' + t + ' 条',
         }"
-        :row-key="(r: any) => r.id"
+        row-key="id"
         :scroll="{ x: 1200 }"
         size="small"
         @change="handleTableChange"
@@ -201,9 +201,9 @@ async function loadData() {
   }
 }
 
-function handleTableChange(pagination: any) {
-  page.value = pagination.current - 1;
-  size.value = pagination.pageSize;
+function handleTableChange(pagination: { current?: number; pageSize?: number }) {
+  page.value = (pagination.current ?? 1) - 1;
+  size.value = pagination.pageSize ?? 20;
   loadData();
 }
 

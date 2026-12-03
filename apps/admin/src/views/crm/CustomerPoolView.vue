@@ -1271,7 +1271,7 @@ function openCreate() {
   formOpen.value = true;
 }
 
-async function handleDeleteCustomer(record: any) {
+async function handleDeleteCustomer(record: { id: string }) {
   try {
     await deleteCustomer(record.id);
     message.success("客户已删除");

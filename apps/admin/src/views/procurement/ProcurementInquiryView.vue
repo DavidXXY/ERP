@@ -786,7 +786,7 @@ const inquiryColumns = [
   {
     title: "询价包",
     width: 170,
-    customRender: ({ record }: any) =>
+    customRender: ({ record }: { record: { materialCount?: number; requestCount?: number } }) =>
       `${record.materialCount || 1}种物料 · ${record.requestCount || 1}条申请`,
   },
   {
@@ -799,7 +799,7 @@ const inquiryColumns = [
   {
     title: "报价数",
     width: 90,
-    customRender: ({ record }: any) =>
+    customRender: ({ record }: { record: { quotes: unknown[]; minQuoteCount?: number } }) =>
       `${record.quotes.length}/${record.minQuoteCount}`,
   },
   { title: "状态", key: "status", width: 100 },

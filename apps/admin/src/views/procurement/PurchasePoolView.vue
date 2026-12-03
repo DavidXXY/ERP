@@ -103,9 +103,7 @@
           </template>
           <template v-else-if="column.key === 'responsible'">
             {{
-              [...new Set(record.items.map((item: any) => item.requesterName))]
-                .filter(Boolean)
-                .join("、") || "-"
+              responsibleNames(record)
             }}
           </template>
           <template v-else-if="column.key === 'quantity'">
@@ -541,6 +539,11 @@ function formatQuantity(value: number) {
   return new Intl.NumberFormat("zh-CN", {
     maximumFractionDigits: 2,
   }).format(value || 0);
+}
+function responsibleNames(record: { items?: Array<{ requesterName?: string }> }) {
+  return [...new Set((record.items || []).map((item) => item.requesterName))]
+    .filter(Boolean)
+    .join("、") || "-";
 }
 </script>
 

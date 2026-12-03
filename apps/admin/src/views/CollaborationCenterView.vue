@@ -763,7 +763,7 @@ const timesheetForm = reactive<any>({
   });
 const budgetTotal = computed(() =>
   budgetForm.items.reduce(
-    (sum: number, item: any) => sum + Number(item.plannedAmount || 0),
+    (sum: number, item: { plannedAmount?: number }) => sum + Number(item.plannedAmount || 0),
     0,
   ),
 );
@@ -950,12 +950,14 @@ const financeColumns = [
   { title: "下次到期", dataIndex: "nextDueDate" },
   { title: "状态", key: "overdue" },
 ];
+type CollaborationRow = { id?: string; [key: string]: unknown };
+
 const procurementColumns = [
   { title: "订单", dataIndex: "orderCode", width: 180 },
   { title: "供应商", dataIndex: "supplierName", width: 160 },
   {
     title: "订单/收货数量",
-    customRender: ({ record }: any) =>
+    customRender: ({ record }: { record: CollaborationRow }) =>
       `${record.orderedQty}/${record.receivedQty}`,
     width: 130,
   },
@@ -976,11 +978,11 @@ const staffColumns = [
   { title: "角色", dataIndex: "roleName" },
   {
     title: "投入",
-    customRender: ({ record }: any) => `${record.allocationPercent}%`,
+    customRender: ({ record }: { record: CollaborationRow }) => `${record.allocationPercent}%`,
   },
   {
     title: "计划/实际工时",
-    customRender: ({ record }: any) =>
+    customRender: ({ record }: { record: CollaborationRow }) =>
       `${record.plannedHours}/${record.actualHours}`,
   },
   { title: "人工成本（元，税价不适用）", key: "laborCost" },
@@ -1021,7 +1023,7 @@ const auditColumns = [
   { title: "意见", dataIndex: "comment" },
 ];
 
-function money(v: any) {
+function money(v: unknown) {
   return new Intl.NumberFormat("zh-CN", {
     style: "currency",
     currency: "CNY",
@@ -1105,7 +1107,7 @@ async function downloadReport() {
     message.error(errorText(e));
   }
 }
-function editHandover(record: any) {
+function editHandover(record: CollaborationRow) {
   Object.keys(handoverForm).forEach((k) => delete handoverForm[k]);
   Object.assign(handoverForm, record);
   handoverOpen.value = true;
@@ -1140,13 +1142,13 @@ async function submitHandover() {
     message.error(errorText(e));
   }
 }
-function confirmHandover(record: any) {
+function confirmHandover(record: CollaborationRow) {
   Modal.confirm({
     title: "确认接收项目",
     content: "确认后将记录当前登录账号、接收时间及业务审计轨迹。",
     onOk: async () => {
       try {
-        await acceptProjectHandover(record.id, {
+        await acceptProjectHandover(String(record.id), {
           comment: "项目部门确认材料齐全并接收",
         });
         message.success("项目交接完成");
@@ -1174,10 +1176,10 @@ async function submitStaff() {
     message.error(errorText(e));
   }
 }
-function openTimesheet(record: any) {
+function openTimesheet(record: CollaborationRow) {
   Object.assign(timesheetForm, {
-    assignmentId: record.id,
-    label: `${record.projectName} · ${record.userName}`,
+    assignmentId: String(record.id),
+    label: `${String(record.projectName)} · ${String(record.userName)}`,
     workDate: "",
     hours: Math.min(8, Number(record.plannedHours || 8)),
     description: "",
@@ -1196,14 +1198,14 @@ async function submitSheet() {
     message.error(errorText(e));
   }
 }
-function reviewSheet(record: any, decision: string) {
+function reviewSheet(record: CollaborationRow, decision: string) {
   Modal.confirm({
     title: decision === "APPROVED" ? "通过工时" : "驳回工时",
     content: "审批结果将影响项目人工成本。",
     onOk: async () => {
       try {
         await reviewTimesheet(
-          record.id,
+          String(record.id),
           decision,
           decision === "APPROVED" ? "工时确认" : "请补充工作内容",
         );
@@ -1221,7 +1223,7 @@ async function submitBudget() {
     await requestBudgetChange({
       projectId: budgetForm.projectId,
       requestedAmount: budgetTotal.value,
-      items: budgetForm.items.map((item: any) => ({
+      items: budgetForm.items.map((item: { category: ProjectCostCategory; plannedAmount: number }) => ({
         category: item.category,
         plannedAmount: Number(item.plannedAmount || 0),
       })),
@@ -1234,14 +1236,14 @@ async function submitBudget() {
     message.error(errorText(e));
   }
 }
-function reviewBudget(record: any, decision: string) {
+function reviewBudget(record: CollaborationRow, decision: string) {
   Modal.confirm({
     title: decision === "APPROVED" ? "批准预算变更" : "驳回预算变更",
-    content: `${record.projectName}：${money(record.previousAmount)} → ${money(record.requestedAmount)}`,
+    content: `${String(record.projectName)}：${money(record.previousAmount)} → ${money(record.requestedAmount)}`,
     onOk: async () => {
       try {
         await reviewBudgetChange(
-          record.id,
+          String(record.id),
           decision,
           decision === "APPROVED" ? "同意调整" : "不同意调整",
         );

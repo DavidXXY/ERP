@@ -23,7 +23,7 @@
         :data-source="orders"
         :loading="loading"
         :pagination="{ pageSize: 10 }"
-        :row-key="(r: any) => r.id"
+        row-key="id"
         :scroll="{ x: 1250 }"
       >
         <template #bodyCell="{ column, record }">

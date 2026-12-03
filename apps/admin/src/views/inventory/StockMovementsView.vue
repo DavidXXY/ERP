@@ -13,7 +13,7 @@
         :data-source="movements"
         :loading="loading"
         :pagination="{ pageSize: 10 }"
-        :row-key="(r: any) => r.id"
+        row-key="id"
         size="small"
       >
         <template #bodyCell="{ column, record }">

@@ -511,3 +511,11 @@ create table ai_feedback (
 验证结果：后端 `mvn -Djacoco.skip=true test` 283 通过、0 失败、1 跳过；管理端 `vue-tsc --noEmit` 通过、`vitest` 40 用例通过、`vite build` 通过。
 
 未纳入本轮：五套审批状态机合并为单一引擎（当前只做统一入口，底层仍各用原状态机）、五个 God Class 的彻底拆分（仅拆出通知服务）、剩余 202 处 `: any` 的逐页建模。报价单附件自动取文已完成，见上表。
+
+
+## 12. 追加实施：收入确认防重与合同对账（2026-12-03）
+
+- 新增 `fin_revenue_recognitions` 统一台账（V163），记录 source_type/source_id/source_no、未税、税额、含税、税率。
+- 销售发货、销售退货、合同里程碑确认都写台账；部分唯一索引防止同一来源重复确认。
+- 合同维度按未税上限校验，超限拒绝；新增 `GET /api/finance/contracts/{contractId}/revenue-reconciliation`。
+- 收入确认页新增「合同对账」tab，展示上限、已确认、剩余、来源分类、重复/超限告警。

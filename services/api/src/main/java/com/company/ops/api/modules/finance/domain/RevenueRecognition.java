@@ -12,7 +12,11 @@ import java.util.UUID;
 @Table(name = "fin_revenue_recognitions")
 public class RevenueRecognition extends BaseEntity {
 
-  @Column(name = "contract_id", nullable = false)
+  public static final String SOURCE_SALES_SHIPMENT = "SALES_SHIPMENT";
+  public static final String SOURCE_SALES_RETURN = "SALES_RETURN";
+  public static final String SOURCE_CONTRACT_MILESTONE = "CONTRACT_MILESTONE";
+
+  @Column(name = "contract_id")
   private UUID contractId;
 
   @Column(name = "milestone_id")
@@ -33,6 +37,24 @@ public class RevenueRecognition extends BaseEntity {
   @Column(length = 500)
   private String remark;
 
+  @Column(name = "source_type", length = 32)
+  private String sourceType;
+
+  @Column(name = "source_id")
+  private UUID sourceId;
+
+  @Column(name = "source_no", length = 64)
+  private String sourceNo;
+
+  @Column(name = "gross_amount", precision = 14, scale = 2)
+  private BigDecimal grossAmount;
+
+  @Column(name = "tax_amount", precision = 14, scale = 2)
+  private BigDecimal taxAmount = BigDecimal.ZERO;
+
+  @Column(name = "tax_rate", precision = 5, scale = 2)
+  private BigDecimal taxRate;
+
   public UUID getContractId() { return contractId; }
   public void setContractId(UUID contractId) { this.contractId = contractId; }
   public UUID getMilestoneId() { return milestoneId; }
@@ -47,4 +69,16 @@ public class RevenueRecognition extends BaseEntity {
   public void setRecognizedBy(String recognizedBy) { this.recognizedBy = recognizedBy; }
   public String getRemark() { return remark; }
   public void setRemark(String remark) { this.remark = remark; }
+  public String getSourceType() { return sourceType; }
+  public void setSourceType(String sourceType) { this.sourceType = sourceType; }
+  public UUID getSourceId() { return sourceId; }
+  public void setSourceId(UUID sourceId) { this.sourceId = sourceId; }
+  public String getSourceNo() { return sourceNo; }
+  public void setSourceNo(String sourceNo) { this.sourceNo = sourceNo; }
+  public BigDecimal getGrossAmount() { return grossAmount; }
+  public void setGrossAmount(BigDecimal grossAmount) { this.grossAmount = grossAmount; }
+  public BigDecimal getTaxAmount() { return taxAmount; }
+  public void setTaxAmount(BigDecimal taxAmount) { this.taxAmount = taxAmount; }
+  public BigDecimal getTaxRate() { return taxRate; }
+  public void setTaxRate(BigDecimal taxRate) { this.taxRate = taxRate; }
 }

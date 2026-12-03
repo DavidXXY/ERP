@@ -11,6 +11,8 @@ import com.company.ops.api.modules.crm.domain.ReceivableStatus;
 import com.company.ops.api.modules.crm.repository.CustomerRepository;
 import com.company.ops.api.modules.crm.repository.ReceivableRepository;
 import com.company.ops.api.modules.crm.service.CreditService;
+import com.company.ops.api.modules.finance.domain.RevenueRecognition;
+import com.company.ops.api.modules.finance.service.RevenueLedgerService;
 import com.company.ops.api.modules.inventory.domain.InventoryPart;
 import com.company.ops.api.modules.inventory.domain.StockMovement;
 import com.company.ops.api.modules.inventory.domain.StockMovementType;
@@ -64,6 +66,7 @@ public class SalesService {
   private final LedgerService ledgerService;
   private final CodeGenerator codeGenerator;
   private final CreditService creditService;
+  private final RevenueLedgerService revenueLedgerService;
 
   public SalesService(SalesOrderRepository orderRepository,
       SalesOrderLineRepository orderLineRepository,
@@ -77,7 +80,8 @@ public class SalesService {
       ReceivableRepository receivableRepository,
       LedgerService ledgerService,
       CodeGenerator codeGenerator,
-      CreditService creditService) {
+      CreditService creditService,
+      RevenueLedgerService revenueLedgerService) {
     this.orderRepository = orderRepository;
     this.orderLineRepository = orderLineRepository;
     this.shipmentRepository = shipmentRepository;
@@ -91,6 +95,7 @@ public class SalesService {
     this.ledgerService = ledgerService;
     this.codeGenerator = codeGenerator;
     this.creditService = creditService;
+    this.revenueLedgerService = revenueLedgerService;
   }
 
   @Transactional(readOnly = true)
@@ -255,12 +260,20 @@ public class SalesService {
     if (salesTotal.signum() != 0) {
       BigDecimal netRevenue = netAmount(salesTotal, order.getTaxRate());
       BigDecimal outputTax = salesTotal.subtract(netRevenue);
+      if (order.getContractId() != null) {
+        revenueLedgerService.ensureCapacity(
+            revenueLedgerService.lockContract(order.getContractId()), netRevenue);
+      }
       ledgerService.post("SALES_SHIPMENT_REVENUE", code, request.shipmentDate(),
           "销售发货确认收入 " + code,
           List.of(
               new PostingLine("1122", "应收账款", salesTotal, BigDecimal.ZERO, "销售发货 " + code),
               new PostingLine("6001", "主营业务收入", BigDecimal.ZERO, netRevenue, "销售发货 " + code),
               new PostingLine("222101", "应交增值税-销项税额", BigDecimal.ZERO, outputTax, "销售发货 " + code)));
+      revenueLedgerService.record(order.getContractId(), null,
+          RevenueRecognition.SOURCE_SALES_SHIPMENT, saved.getId(), code,
+          netRevenue, outputTax, salesTotal, order.getTaxRate(), request.shipmentDate(),
+          currentName(), "销售发货 " + code);
       createShipmentReceivable(order, saved, salesTotal);
     }
 
@@ -367,6 +380,10 @@ public class SalesService {
               new PostingLine("6001", "主营业务收入", netRevenue, BigDecimal.ZERO, "销售退货 " + code),
               new PostingLine("222101", "应交增值税-销项税额", outputTax, BigDecimal.ZERO, "销售退货 " + code),
               new PostingLine("1122", "应收账款", BigDecimal.ZERO, totalSales, "销售退货 " + code)));
+      revenueLedgerService.record(savedReturn.getContractId(), null,
+          RevenueRecognition.SOURCE_SALES_RETURN, savedReturn.getId(), code,
+          netRevenue.negate(), outputTax.negate(), totalSales.negate(), order.getTaxRate(),
+          request.returnDate(), currentName(), "销售退货 " + code);
       createReceivableCreditNote(savedReturn, totalSales);
     }
     return toReturnResponse(savedReturn, returnLines);

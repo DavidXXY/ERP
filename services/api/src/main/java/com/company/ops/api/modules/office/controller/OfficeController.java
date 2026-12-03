@@ -35,6 +35,7 @@ import com.company.ops.api.modules.office.service.UnifiedApprovalActionService;
 import com.company.ops.api.modules.office.service.UnifiedApprovalService;
 import com.company.ops.api.modules.office.service.OfficeService;
 import com.company.ops.api.modules.office.service.OfficeDocumentService;
+import com.company.ops.api.modules.office.service.OfficeNotificationService;
 import com.company.ops.api.modules.office.service.ReminderScheduler;
 import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
@@ -68,9 +69,10 @@ public class OfficeController {
   private final ReminderScheduler reminderScheduler;
   private final UnifiedApprovalService unifiedApprovalService;
   private final UnifiedApprovalActionService unifiedApprovalActionService;
+  private final OfficeNotificationService notificationService;
   public OfficeController(OfficeService service, OfficeDocumentService documentService, ReminderScheduler reminderScheduler, UnifiedApprovalService unifiedApprovalService,
-      UnifiedApprovalActionService unifiedApprovalActionService) { this.service = service; this.documentService = documentService; this.reminderScheduler = reminderScheduler; this.unifiedApprovalService = unifiedApprovalService;
-    this.unifiedApprovalActionService = unifiedApprovalActionService; }
+      UnifiedApprovalActionService unifiedApprovalActionService, OfficeNotificationService notificationService) { this.service = service; this.documentService = documentService; this.reminderScheduler = reminderScheduler; this.unifiedApprovalService = unifiedApprovalService;
+    this.unifiedApprovalActionService = unifiedApprovalActionService; this.notificationService = notificationService; }
 
   @GetMapping("/overview") @PreAuthorize("hasAuthority('office:view')")
   public ApiResponse<OfficeOverview> overview() { return ApiResponse.ok(service.overview()); }
@@ -199,7 +201,7 @@ public class OfficeController {
   @GetMapping("/notifications") @PreAuthorize("hasAuthority('office:notification:view')")
   public ApiResponse<PageResponse<NotificationResponse>> notifications(
       @org.springframework.data.web.PageableDefault(size = 50) org.springframework.data.domain.Pageable pageable) {
-    return ApiResponse.ok(PageResponse.from(service.notifications(pageable)));
+    return ApiResponse.ok(PageResponse.from(notificationService.notifications(pageable)));
   }
   @PostMapping("/notifications/refresh") @PreAuthorize("hasAuthority('office:notification:view')")
   public ApiResponse<Integer> refreshNotifications() {
@@ -218,8 +220,8 @@ public class OfficeController {
 
   @GetMapping("/notifications/count") @PreAuthorize("hasAuthority('office:notification:view')")
   public ApiResponse<Integer> unreadNotificationCount() {
-    return ApiResponse.<Integer>ok(service.getUnreadNotificationCount());
+    return ApiResponse.<Integer>ok(notificationService.getUnreadNotificationCount());
   }
   @PostMapping("/notifications/{id}/read") @PreAuthorize("hasAuthority('office:notification:view')")
-  public ApiResponse<NotificationResponse> readNotification(@PathVariable UUID id) { return ApiResponse.ok(service.readNotification(id)); }
+  public ApiResponse<NotificationResponse> readNotification(@PathVariable UUID id) { return ApiResponse.ok(notificationService.readNotification(id)); }
 }

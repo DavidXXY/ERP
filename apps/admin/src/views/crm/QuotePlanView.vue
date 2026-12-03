@@ -77,13 +77,14 @@
           :columns="columns"
           :data-source="filteredQuotes"
           :loading="loading"
-          :row-key="(record: any) => record.id"
+          :row-key="(record: QuotePlan) => record.id"
           :scroll="{ x: 1420 }"
           :customRow="
-            (record: any) => ({
-              onClick: (e: any) => {
+            (record: QuotePlan) => ({
+              onClick: (e: MouseEvent) => {
+                const target = e.target as HTMLElement | null;
                 if (
-                  e.target?.closest?.(
+                  target?.closest?.(
                     'button,a,.ant-btn,.ant-tag,.ant-popconfirm,.ant-dropdown-trigger,input,select,[role=button]',
                   )
                 )
@@ -753,7 +754,7 @@
                   :precision="2"
                   style="width: 100%"
                   @change="
-                    (val: any) => syncReceivable(index, 'amount', val)
+                    (val: number | null) => syncReceivable(index, 'amount', val ?? 0)
                   " /></template
               ><template v-else-if="column.key === 'ratio'"
                 ><a-input-number
@@ -763,7 +764,7 @@
                   :precision="1"
                   style="width: 100%"
                   @change="
-                    (val: any) => syncReceivable(index, 'ratio', val)
+                    (val: number | null) => syncReceivable(index, 'ratio', val ?? 0)
                   " /></template
               ><template v-else-if="column.key === 'dueDate'"
                 ><a-input
@@ -988,7 +989,7 @@
         :data-source="revisions"
         :loading="revisionLoading"
         :pagination="false"
-        :row-key="(record: any) => record.id"
+        :row-key="(record: QuotePlan) => record.id"
         :scroll="{ x: 760 }"
       >
         <template #bodyCell="{ column, record }">
@@ -1968,7 +1969,7 @@ async function handleConversion() {
   }
 }
 
-async function handleDeleteQuote(record: any) {
+async function handleDeleteQuote(record: QuotePlan) {
   try {
     await deleteQuote(record.id);
     message.success("报价已删除");

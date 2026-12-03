@@ -9,6 +9,7 @@ import com.company.ops.api.modules.office.domain.ApprovalRequest;
 import com.company.ops.api.modules.office.domain.ApprovalStatus;
 import com.company.ops.api.modules.office.dto.UnifiedApprovalDtos.UnifiedApprovalItem;
 import com.company.ops.api.modules.office.repository.ApprovalRequestRepository;
+import com.company.ops.api.modules.office.service.approval.ApprovalStatusNormalizer;
 import com.company.ops.api.modules.project.domain.Project;
 import com.company.ops.api.modules.project.domain.ProjectApprovalStatus;
 import com.company.ops.api.modules.project.repository.ProjectRepository;
@@ -45,22 +46,22 @@ public class UnifiedApprovalService {
       items.add(new UnifiedApprovalItem("OA", approval.getId(), approval.getCode(), approval.getTitle(),
           approval.getApprovalType() == null ? null : approval.getApprovalType().name(),
           approval.getAmount(), approval.getApplicantName(), approval.getCreatedAt(),
-          approval.getStatus().name(), "/office/approvals/" + approval.getId()));
+          ApprovalStatusNormalizer.canonical(approval.getStatus().name()), "/office/approvals/" + approval.getId()));
     }
     for (Project project : projectRepository.findByApprovalStatus(ProjectApprovalStatus.PENDING)) {
       items.add(new UnifiedApprovalItem("PROJECT", project.getId(), project.getCode(), project.getName(),
           "PROJECT", project.getContractAmount(), project.getManagerName(), project.getCreatedAt(),
-          project.getApprovalStatus().name(), "/projects/" + project.getId()));
+          ApprovalStatusNormalizer.canonical(project.getApprovalStatus().name()), "/projects/" + project.getId()));
     }
     for (QuotePlan quote : quotePlanRepository.findByStatusOrderByUpdatedAtDesc(QuoteStatus.PENDING_APPROVAL)) {
       items.add(new UnifiedApprovalItem("QUOTE", quote.getId(), quote.getCode(), "报价审批 " + quote.getCode(),
           "QUOTE", quote.getAmount(), quote.getCreatedBy(), quote.getUpdatedAt(),
-          quote.getStatus().name(), "/crm/quotes/" + quote.getId()));
+          ApprovalStatusNormalizer.canonical(quote.getStatus().name()), "/crm/quotes/" + quote.getId()));
     }
     for (ContractChangeRequest change : contractChangeRepository.findByStatusOrderByRequestedAtDesc("PENDING")) {
       items.add(new UnifiedApprovalItem("CONTRACT_CHANGE", change.getId(), change.getContractId().toString(),
           "合同变更审批", "CONTRACT_CHANGE", BigDecimal.ZERO, change.getRequestedBy(),
-          change.getRequestedAt(), change.getStatus(), "/crm/contracts/" + change.getContractId()));
+          change.getRequestedAt(), ApprovalStatusNormalizer.canonical(change.getStatus()), "/crm/contracts/" + change.getContractId()));
     }
     items.sort(Comparator.comparing(UnifiedApprovalItem::submittedAt,
         Comparator.nullsLast(Comparator.reverseOrder())));

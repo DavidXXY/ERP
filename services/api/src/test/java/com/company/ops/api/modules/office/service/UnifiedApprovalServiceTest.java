@@ -77,5 +77,7 @@ class UnifiedApprovalServiceTest {
     assertThat(items).hasSize(4);
     assertThat(items).extracting(item -> item.sourceType())
         .containsExactly("CONTRACT_CHANGE", "QUOTE", "PROJECT", "OA");
+    assertThat(items).extracting(item -> item.status())
+        .containsOnly("PENDING");
   }
 }

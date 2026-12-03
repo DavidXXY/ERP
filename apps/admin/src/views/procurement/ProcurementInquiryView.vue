@@ -682,9 +682,9 @@ const aiQuoteWarnings = ref<string[]>([]);
 const attachmentQuote = ref<api.SupplierQuotation | null>(null);
 const aiAttachmentOpen = ref(false);
 const aiAttachmentLoading = ref(false);
-const aiAttachmentResult = ref<
-  Awaited<ReturnType<typeof extractQuoteAttachment>> | null
->(null);
+const aiAttachmentResult = ref<Awaited<
+  ReturnType<typeof extractQuoteAttachment>
+> | null>(null);
 const aiAttachmentItems = computed<Record<string, unknown>[]>(() => {
   const items = aiAttachmentResult.value?.data.items;
   return Array.isArray(items)

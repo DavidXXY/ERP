@@ -715,7 +715,6 @@ export function listUnifiedApprovals() {
   });
 }
 
-
 export type UnifiedApprovalDecisionResult = {
   sourceType: string;
   id: string;

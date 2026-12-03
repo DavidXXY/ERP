@@ -1,0 +1,3 @@
+-- 销售发货收入/应收与退货销售额字段（H2 测试库镜像）
+-- sales_orders / fin_receivables / sales_return_lines 由 ddl-auto=update 按实体补齐，
+-- 实体字段已带 @ColumnDefault，Flyway 阶段不重复 ALTER，避免表尚未创建时失败。

@@ -1,0 +1,17 @@
+-- H2 测试库镜像：AI 调用审计元数据
+CREATE TABLE IF NOT EXISTS ai_invocations (
+    id UUID DEFAULT RANDOM_UUID() NOT NULL PRIMARY KEY,
+    tenant_id VARCHAR(64) DEFAULT 'default' NOT NULL,
+    scene VARCHAR(40) NOT NULL,
+    model VARCHAR(80),
+    input_chars INTEGER DEFAULT 0 NOT NULL,
+    output_chars INTEGER DEFAULT 0 NOT NULL,
+    latency_ms BIGINT DEFAULT 0 NOT NULL,
+    success BOOLEAN DEFAULT FALSE NOT NULL,
+    error_message VARCHAR(500),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    created_by VARCHAR(64),
+    updated_by VARCHAR(64),
+    version BIGINT DEFAULT 0 NOT NULL
+);

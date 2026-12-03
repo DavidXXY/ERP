@@ -67,9 +67,9 @@ describe("extensions API", () => {
     });
     await listSalesReturns();
     await createSalesReturn({
-      orderId: "order-1",
+      shipmentId: "ship-1",
       returnDate: "2026-08-03",
-      lines: [{ orderLineId: "line-1", quantity: 1 }],
+      lines: [{ shipmentLineId: "line-1", quantity: 1 }],
     });
 
     expect(requestAllPagesMock).toHaveBeenCalledTimes(3);
@@ -82,8 +82,8 @@ describe("extensions API", () => {
 
   it("covers stocktake and batch/serial endpoints", async () => {
     await listStocktakes();
-    await createStocktake({ warehouse: "W1", partIds: ["part-1"] });
-    await updateStocktakeLine("line-1", 5);
+    await createStocktake({ countDate: "2026-08-01", partIds: ["part-1"] });
+    await updateStocktakeLine("st-1", "line-1", 5);
     await postStocktake("st-1");
     await listBatches();
     await listSerials();
@@ -91,7 +91,7 @@ describe("extensions API", () => {
     expect(requestAllPagesMock).toHaveBeenCalledTimes(3);
     expect(requestMock).toHaveBeenCalledWith({
       method: "PUT",
-      url: "/inventory/stocktakes/lines/line-1",
+      url: "/inventory/stocktakes/st-1/lines/line-1",
       data: { actualQty: 5 },
     });
     expect(requestMock).toHaveBeenCalledTimes(3);

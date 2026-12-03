@@ -6,6 +6,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.ColumnDefault;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -88,6 +89,19 @@ public class Receivable extends BaseEntity {
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 32)
   private ReceivableStatus status = ReceivableStatus.INVOICE_PENDING;
+
+  /** 收入是否已在业务发生时确认；为 true 时开票只登记票据，不再重复过收入凭证。 */
+  @Column(name = "revenue_recognized", nullable = false)
+  @ColumnDefault("false")
+  private boolean revenueRecognized = false;
+
+  public boolean isRevenueRecognized() {
+    return revenueRecognized;
+  }
+
+  public void setRevenueRecognized(boolean revenueRecognized) {
+    this.revenueRecognized = revenueRecognized;
+  }
 
   public UUID getCustomerId() {
     return customerId;

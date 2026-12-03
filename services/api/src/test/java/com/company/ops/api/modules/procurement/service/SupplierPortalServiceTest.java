@@ -122,6 +122,7 @@ class SupplierPortalServiceTest {
   @Mock private FileStorageService storage;
   @Mock private ObjectMapper objectMapper;
   @InjectMocks private SupplierPortalService service;
+  @InjectMocks private SupplierPortalNotificationService notificationService;
 
   @Test
   void viewingInquiryAdvancesInvitationStatus() {
@@ -727,7 +728,7 @@ class SupplierPortalServiceTest {
     when(notifications.findTop100ByAccountIdOrderByCreatedAtDesc(fixture.account.getId()))
         .thenReturn(items);
 
-    Map<String, Object> page = service.listNotifications(fixture.principal, null);
+    Map<String, Object> page = notificationService.listNotifications(fixture.principal, null);
 
     assertThat(((List<?>) page.get("items"))).hasSize(100);
     assertThat(page.get("hasMore")).isEqualTo(true);
@@ -740,7 +741,7 @@ class SupplierPortalServiceTest {
     when(notifications.findTop100ByAccountIdAndCreatedAtBeforeOrderByCreatedAtDesc(
         fixture.account.getId(), before)).thenReturn(List.of(last));
 
-    Map<String, Object> older = service.listNotifications(fixture.principal, before);
+    Map<String, Object> older = notificationService.listNotifications(fixture.principal, before);
 
     assertThat(((List<?>) older.get("items"))).hasSize(1);
     assertThat(older.get("hasMore")).isEqualTo(false);
@@ -774,7 +775,7 @@ class SupplierPortalServiceTest {
   @Test
   void markAllNotificationsReadUsesBulkUpdate() {
     Fixture fixture = fixture();
-    service.markAllNotificationsRead(fixture.principal);
+    notificationService.markAllNotificationsRead(fixture.principal);
     verify(notifications).markAllRead(
         org.mockito.ArgumentMatchers.eq(fixture.account.getId()), any(OffsetDateTime.class));
   }

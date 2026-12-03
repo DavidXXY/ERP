@@ -7,6 +7,7 @@ import com.company.ops.api.common.security.ClientIpResolver;
 import com.company.ops.api.modules.procurement.dto.ProcurementShipmentResponse;
 import com.company.ops.api.modules.procurement.security.SupplierPortalPrincipal;
 import com.company.ops.api.modules.procurement.service.SupplierPortalExportService;
+import com.company.ops.api.modules.procurement.service.SupplierPortalNotificationService;
 import com.company.ops.api.modules.procurement.service.SupplierPortalService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -31,14 +32,17 @@ import org.springframework.web.multipart.MultipartFile;
 @RequestMapping("/api/supplier-portal")
 public class SupplierPortalController {
   private final SupplierPortalService service;
+  private final SupplierPortalNotificationService notificationService;
   private final SupplierPortalExportService exportService;
   private final ClientIpResolver clientIpResolver;
 
   public SupplierPortalController(
       SupplierPortalService service,
+      SupplierPortalNotificationService notificationService,
       SupplierPortalExportService exportService,
       ClientIpResolver clientIpResolver) {
     this.service = service;
+    this.notificationService = notificationService;
     this.exportService = exportService;
     this.clientIpResolver = clientIpResolver;
   }
@@ -451,7 +455,7 @@ public class SupplierPortalController {
       @RequestParam(required = false)
           @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime before
   ) {
-    return ApiResponse.ok(service.listNotifications(principal, before));
+    return ApiResponse.ok(notificationService.listNotifications(principal, before));
   }
 
   @GetMapping("/notifications/unread-count")
@@ -459,7 +463,7 @@ public class SupplierPortalController {
   public ApiResponse<Long> unreadNotificationCount(
       @AuthenticationPrincipal SupplierPortalPrincipal principal
   ) {
-    return ApiResponse.ok(service.unreadNotificationCount(principal));
+    return ApiResponse.ok(notificationService.unreadNotificationCount(principal));
   }
 
   @PostMapping("/notifications/{id}/read")
@@ -468,7 +472,7 @@ public class SupplierPortalController {
       @AuthenticationPrincipal SupplierPortalPrincipal principal,
       @PathVariable UUID id
   ) {
-    service.markNotificationRead(principal, id);
+    notificationService.markNotificationRead(principal, id);
     return ApiResponse.ok();
   }
 
@@ -477,7 +481,7 @@ public class SupplierPortalController {
   public ApiResponse<Void> markAllNotificationsRead(
       @AuthenticationPrincipal SupplierPortalPrincipal principal
   ) {
-    service.markAllNotificationsRead(principal);
+    notificationService.markAllNotificationsRead(principal);
     return ApiResponse.ok();
   }
 

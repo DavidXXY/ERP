@@ -33,6 +33,7 @@ import com.company.ops.api.modules.sales.repository.SalesShipmentLineRepository;
 import com.company.ops.api.modules.sales.repository.SalesShipmentRepository;
 import com.company.ops.api.modules.system.security.UserPrincipal;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -124,6 +125,7 @@ public class SalesService {
     order.setContractId(request.contractId());
     order.setOrderDate(request.orderDate());
     order.setStatus(SalesOrderStatus.DRAFT);
+    order.setTaxRate(request.taxRate() == null ? BigDecimal.valueOf(13) : request.taxRate());
     order.setRemark(request.remark());
     SalesOrder saved = orderRepository.save(order);
 
@@ -210,6 +212,7 @@ public class SalesService {
     SalesShipment saved = shipmentRepository.save(shipment);
 
     BigDecimal cogsTotal = BigDecimal.ZERO;
+    BigDecimal salesTotal = BigDecimal.ZERO;
     List<SalesShipmentLine> shipmentLines = new java.util.ArrayList<>();
     for (ShipmentLineRequest item : request.lines()) {
       SalesOrderLine orderLine = orderLines.get(item.orderLineId());
@@ -220,6 +223,7 @@ public class SalesService {
       }
       BigDecimal unitCost = amount(part.getUnitCost());
       BigDecimal lineAmount = item.quantity().multiply(unitCost);
+      BigDecimal salesAmount = item.quantity().multiply(amount(orderLine.getUnitPrice()));
       SalesShipmentLine line = new SalesShipmentLine();
       line.setShipmentId(saved.getId());
       line.setOrderLineId(orderLine.getId());
@@ -236,9 +240,10 @@ public class SalesService {
           code, "销售发货 " + code);
       orderLine.setShippedQty(orderLine.getShippedQty().add(item.quantity()));
       cogsTotal = cogsTotal.add(lineAmount);
+      salesTotal = salesTotal.add(salesAmount);
     }
     orderLineRepository.saveAll(orderLines.values());
-    saved.setTotalAmount(cogsTotal);
+    saved.setTotalAmount(salesTotal);
     shipmentRepository.save(saved);
 
     ledgerService.post("SALES_SHIPMENT", code, request.shipmentDate(),
@@ -246,6 +251,18 @@ public class SalesService {
         List.of(
             new PostingLine("6401", "主营业务成本", cogsTotal, BigDecimal.ZERO, "销售发货 " + code),
             new PostingLine("1405", "库存商品", BigDecimal.ZERO, cogsTotal, "销售发货 " + code)));
+
+    if (salesTotal.signum() != 0) {
+      BigDecimal netRevenue = netAmount(salesTotal, order.getTaxRate());
+      BigDecimal outputTax = salesTotal.subtract(netRevenue);
+      ledgerService.post("SALES_SHIPMENT_REVENUE", code, request.shipmentDate(),
+          "销售发货确认收入 " + code,
+          List.of(
+              new PostingLine("1122", "应收账款", salesTotal, BigDecimal.ZERO, "销售发货 " + code),
+              new PostingLine("6001", "主营业务收入", BigDecimal.ZERO, netRevenue, "销售发货 " + code),
+              new PostingLine("222101", "应交增值税-销项税额", BigDecimal.ZERO, outputTax, "销售发货 " + code)));
+      createShipmentReceivable(order, saved, salesTotal);
+    }
 
     boolean fullyShipped = orderLines.values().stream()
         .allMatch(line -> line.getShippedQty().compareTo(line.getQuantity()) >= 0);
@@ -275,6 +292,13 @@ public class SalesService {
         .stream().collect(Collectors.toMap(SalesShipmentLine::getId, Function.identity()));
     validateReturnLines(request, shipmentLines);
 
+    SalesOrder order = orderRepository.findByIdForUpdate(shipment.getOrderId())
+        .orElseThrow(() -> new BusinessException("销售订单不存在"));
+    Map<UUID, SalesOrderLine> orderLines = orderLineRepository.findByOrderIdOrderByCreatedAtAsc(order.getId())
+        .stream().collect(Collectors.toMap(SalesOrderLine::getId, Function.identity()));
+    boolean revenueRecognized = receivableRepository.findBySourceNo(shipmentSourceNo(shipment))
+        .map(Receivable::isRevenueRecognized).orElse(false);
+
     SalesReturnOrder returnOrder = new SalesReturnOrder();
     returnOrder.setCode(code);
     returnOrder.setShipmentId(shipment.getId());
@@ -285,13 +309,18 @@ public class SalesService {
     returnOrder.setReason(request.reason());
     SalesReturnOrder savedReturn = returnRepository.save(returnOrder);
 
-    BigDecimal total = BigDecimal.ZERO;
+    BigDecimal totalCost = BigDecimal.ZERO;
+    BigDecimal totalSales = BigDecimal.ZERO;
     List<SalesReturnLine> returnLines = new java.util.ArrayList<>();
     for (ReturnLineRequest item : request.lines()) {
       SalesShipmentLine shipmentLine = shipmentLines.get(item.shipmentLineId());
+      SalesOrderLine orderLine = orderLines.get(shipmentLine.getOrderLineId());
+      if (orderLine == null) throw new BusinessException("退货明细对应的订单明细不存在");
       InventoryPart part = partRepository.findByIdForUpdate(shipmentLine.getPartId())
           .orElseThrow(() -> new BusinessException("物料不存在"));
-      BigDecimal lineAmount = item.quantity().multiply(shipmentLine.getUnitCost());
+      BigDecimal lineCost = item.quantity().multiply(shipmentLine.getUnitCost());
+      BigDecimal unitPrice = amount(orderLine.getUnitPrice());
+      BigDecimal salesAmount = item.quantity().multiply(unitPrice);
       SalesReturnLine line = new SalesReturnLine();
       line.setReturnId(savedReturn.getId());
       line.setShipmentLineId(shipmentLine.getId());
@@ -299,7 +328,9 @@ public class SalesService {
       line.setPartName(part.getName());
       line.setQuantity(item.quantity());
       line.setUnitCost(shipmentLine.getUnitCost());
-      line.setAmount(lineAmount);
+      line.setAmount(lineCost);
+      line.setUnitPrice(unitPrice);
+      line.setSalesAmount(salesAmount);
       returnLines.add(returnLineRepository.save(line));
 
       part.setStockQty(part.getStockQty().add(item.quantity()));
@@ -307,39 +338,69 @@ public class SalesService {
       saveMovement(part.getId(), StockMovementType.RETURN, item.quantity(), shipmentLine.getUnitCost(),
           code, "销售退货 " + code + " · " + request.reason());
       shipmentLine.setReturnedQty(shipmentLine.getReturnedQty().add(item.quantity()));
-      total = total.add(lineAmount);
+      orderLine.setReturnedQty(orderLine.getReturnedQty().add(item.quantity()));
+      totalCost = totalCost.add(lineCost);
+      totalSales = totalSales.add(salesAmount);
     }
     shipmentLineRepository.saveAll(shipmentLines.values());
-
-    SalesOrder order = orderRepository.findByIdForUpdate(shipment.getOrderId())
-        .orElseThrow(() -> new BusinessException("销售订单不存在"));
-    Map<UUID, SalesOrderLine> orderLines = orderLineRepository.findByOrderIdOrderByCreatedAtAsc(order.getId())
-        .stream().collect(Collectors.toMap(SalesOrderLine::getId, Function.identity()));
-    for (ReturnLineRequest item : request.lines()) {
-      SalesShipmentLine shipmentLine = shipmentLines.get(item.shipmentLineId());
-      SalesOrderLine orderLine = orderLines.get(shipmentLine.getOrderLineId());
-      orderLine.setReturnedQty(orderLine.getReturnedQty().add(item.quantity()));
-    }
     orderLineRepository.saveAll(orderLines.values());
+
     boolean anyShipped = orderLines.values().stream().anyMatch(line -> line.getShippedQty().compareTo(BigDecimal.ZERO) > 0);
     order.setStatus(anyShipped ? SalesOrderStatus.PARTIAL_SHIPPED : SalesOrderStatus.APPROVED);
     orderRepository.save(order);
 
-    savedReturn.setTotalAmount(total);
+    savedReturn.setTotalAmount(totalSales);
     returnRepository.save(savedReturn);
 
     ledgerService.post("SALES_RETURN", code, request.returnDate(),
         "销售退货冲回成本 " + code,
         List.of(
-            new PostingLine("1405", "库存商品", total, BigDecimal.ZERO, "销售退货 " + code),
-            new PostingLine("6401", "主营业务成本", BigDecimal.ZERO, total, "销售退货 " + code)));
+            new PostingLine("1405", "库存商品", totalCost, BigDecimal.ZERO, "销售退货 " + code),
+            new PostingLine("6401", "主营业务成本", BigDecimal.ZERO, totalCost, "销售退货 " + code)));
 
-    createReceivableCreditNote(savedReturn, total);
+    if (revenueRecognized && totalSales.signum() != 0) {
+      BigDecimal netRevenue = netAmount(totalSales, order.getTaxRate());
+      BigDecimal outputTax = totalSales.subtract(netRevenue);
+      ledgerService.post("SALES_RETURN_REVENUE", code, request.returnDate(),
+          "销售退货冲减收入 " + code,
+          List.of(
+              new PostingLine("6001", "主营业务收入", netRevenue, BigDecimal.ZERO, "销售退货 " + code),
+              new PostingLine("222101", "应交增值税-销项税额", outputTax, BigDecimal.ZERO, "销售退货 " + code),
+              new PostingLine("1122", "应收账款", BigDecimal.ZERO, totalSales, "销售退货 " + code)));
+      createReceivableCreditNote(savedReturn, totalSales);
+    }
     return toReturnResponse(savedReturn, returnLines);
   }
 
+  private void createShipmentReceivable(SalesOrder order, SalesShipment shipment, BigDecimal salesTotal) {
+    Receivable receivable = new Receivable();
+    receivable.setCustomerId(order.getCustomerId());
+    receivable.setContractId(order.getContractId());
+    receivable.setCode(codeGenerator.generate("RECEIVABLE"));
+    receivable.setSourceNo(shipmentSourceNo(shipment));
+    receivable.setAmount(salesTotal);
+    receivable.setDueDate(shipment.getShipmentDate().plusDays(30));
+    receivable.setSettledAmount(BigDecimal.ZERO);
+    receivable.setStatus(ReceivableStatus.INVOICE_PENDING);
+    receivable.setRevenueRecognized(true);
+    receivableRepository.save(receivable);
+  }
+
+  private String shipmentSourceNo(SalesShipment shipment) {
+    return "销售发货 " + shipment.getCode();
+  }
+
+  private BigDecimal netAmount(BigDecimal grossAmount, BigDecimal taxRate) {
+    BigDecimal rate = taxRate == null ? BigDecimal.valueOf(13) : taxRate;
+    BigDecimal divisor = BigDecimal.ONE.add(rate.divide(BigDecimal.valueOf(100), 8, RoundingMode.HALF_UP));
+    if (divisor.compareTo(BigDecimal.ZERO) <= 0) {
+      return grossAmount.setScale(2, RoundingMode.HALF_UP);
+    }
+    return grossAmount.divide(divisor, 2, RoundingMode.HALF_UP);
+  }
+
   private void createReceivableCreditNote(SalesReturnOrder returnOrder, BigDecimal amount) {
-    if (returnOrder.getContractId() == null || amount.signum() == 0) return;
+    if (amount.signum() == 0) return;
     Receivable note = new Receivable();
     note.setCustomerId(returnOrder.getCustomerId());
     note.setContractId(returnOrder.getContractId());
@@ -349,6 +410,7 @@ public class SalesService {
     note.setDueDate(returnOrder.getReturnDate());
     note.setSettledAmount(BigDecimal.ZERO);
     note.setStatus(ReceivableStatus.INVOICE_PENDING);
+    note.setRevenueRecognized(true);
     receivableRepository.save(note);
   }
 
@@ -412,7 +474,7 @@ public class SalesService {
   private SalesOrderResponse toOrderResponse(SalesOrder order, String customerName, List<SalesOrderLine> lines) {
     return new SalesOrderResponse(order.getId(), order.getCode(), order.getCustomerId(), customerName,
         order.getContractId(), order.getOrderDate(), order.getStatus(), amount(order.getTotalAmount()),
-        order.getRemark(), lines.stream().map(l -> new SalesOrderLineResponse(l.getId(), l.getPartId(),
+        order.getTaxRate(), order.getRemark(), lines.stream().map(l -> new SalesOrderLineResponse(l.getId(), l.getPartId(),
             l.getPartName(), l.getQuantity(), l.getUnitPrice(), l.getAmount(), l.getShippedQty(), l.getReturnedQty())).toList());
   }
 
@@ -427,7 +489,8 @@ public class SalesService {
     return new ReturnResponse(r.getId(), r.getCode(), r.getShipmentId(), r.getOrderId(), r.getCustomerId(),
         r.getContractId(), r.getReturnDate(), r.getReason(), amount(r.getTotalAmount()), r.getStatus(),
         lines.stream().map(l -> new ReturnLineResponse(l.getId(), l.getShipmentLineId(), l.getPartId(),
-            l.getPartName(), l.getQuantity(), l.getUnitCost(), l.getAmount())).toList());
+            l.getPartName(), l.getQuantity(), l.getUnitCost(), l.getAmount(), l.getUnitPrice(),
+            l.getSalesAmount())).toList());
   }
 
   private String currentName() {

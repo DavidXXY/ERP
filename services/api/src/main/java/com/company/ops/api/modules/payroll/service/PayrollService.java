@@ -116,7 +116,6 @@ public class PayrollService {
         .collect(Collectors.groupingBy(PayrollSalaryItem::getEmployeeId,
             LinkedHashMap::new, Collectors.toList()));
 
-    BigDecimal socialRate = configValue("social_rate", new BigDecimal("0.105"));
     BigDecimal threshold = configValue("tax_threshold", new BigDecimal("5000"));
 
     PayrollRun run = new PayrollRun();
@@ -141,7 +140,7 @@ public class PayrollService {
       BigDecimal bonus = sumByType(empItems, "BONUS");
       BigDecimal deductions = sumByType(empItems, "DEDUCTION");
       BigDecimal gross = base.add(allowances).add(bonus);
-      BigDecimal social = gross.multiply(socialRate).setScale(2, RoundingMode.HALF_UP);
+      BigDecimal social = calcSocial(gross);
       BigDecimal tax = calcTax(gross, social, threshold);
       BigDecimal net = gross.subtract(social).subtract(tax).subtract(deductions);
       if (net.signum() < 0) {
@@ -273,7 +272,31 @@ public class PayrollService {
         "工资核算：" + run.getPeriod(), lines);
   }
 
-  private BigDecimal calcTax(BigDecimal gross, BigDecimal social, BigDecimal threshold) {
+  /** 个人社保公积金：优先按分项比例（养老/医疗/失业/公积金）合计，未配置时回退到 social_rate。 */
+  private BigDecimal calcSocial(BigDecimal gross) {
+    BigDecimal pension = configValueOrNull("social_pension_rate");
+    BigDecimal medical = configValueOrNull("social_medical_rate");
+    BigDecimal unemployment = configValueOrNull("social_unemployment_rate");
+    BigDecimal housingFund = configValueOrNull("housing_fund_rate");
+    BigDecimal rate;
+    if (pension != null || medical != null || unemployment != null || housingFund != null) {
+      rate = zero(pension).add(zero(medical)).add(zero(unemployment)).add(zero(housingFund));
+    } else {
+      rate = configValue("social_rate", new BigDecimal("0.105"));
+    }
+    BigDecimal base = gross;
+    BigDecimal minBase = configValueOrNull("social_base_min");
+    BigDecimal maxBase = configValueOrNull("social_base_max");
+    if (minBase != null && base.compareTo(minBase) < 0) base = minBase;
+    if (maxBase != null && maxBase.signum() > 0 && base.compareTo(maxBase) > 0) base = maxBase;
+    return base.multiply(rate).setScale(2, RoundingMode.HALF_UP);
+  }
+
+  /**
+   * 月度工资薪金所得个税（七级超额累进，速算扣除数）。
+   * 说明：这里按月度简化表计算，不做累计预扣；年度汇算由财务在年度终了处理。
+   */
+  static BigDecimal calcTax(BigDecimal gross, BigDecimal social, BigDecimal threshold) {
     BigDecimal taxable = gross.subtract(social).subtract(threshold);
     if (taxable.signum() <= 0) {
       return BigDecimal.ZERO;
@@ -289,9 +312,18 @@ public class PayrollService {
     } else if (taxable.compareTo(new BigDecimal("25000")) <= 0) {
       rate = new BigDecimal("0.20");
       quick = new BigDecimal("1410");
-    } else {
+    } else if (taxable.compareTo(new BigDecimal("35000")) <= 0) {
       rate = new BigDecimal("0.25");
       quick = new BigDecimal("2660");
+    } else if (taxable.compareTo(new BigDecimal("55000")) <= 0) {
+      rate = new BigDecimal("0.30");
+      quick = new BigDecimal("4410");
+    } else if (taxable.compareTo(new BigDecimal("80000")) <= 0) {
+      rate = new BigDecimal("0.35");
+      quick = new BigDecimal("7160");
+    } else {
+      rate = new BigDecimal("0.45");
+      quick = new BigDecimal("15160");
     }
     BigDecimal tax = taxable.multiply(rate).subtract(quick);
     if (tax.signum() < 0) {
@@ -304,6 +336,16 @@ public class PayrollService {
     return configRepository.findByConfigKey(key)
         .map(PayrollConfig::getConfigValue)
         .orElse(defaultValue);
+  }
+
+  private BigDecimal configValueOrNull(String key) {
+    return configRepository.findByConfigKey(key)
+        .map(PayrollConfig::getConfigValue)
+        .orElse(null);
+  }
+
+  private static BigDecimal zero(BigDecimal value) {
+    return value == null ? BigDecimal.ZERO : value;
   }
 
   private BigDecimal sumByType(List<PayrollSalaryItem> items, String type) {

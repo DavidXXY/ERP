@@ -4,6 +4,7 @@ import com.company.ops.api.common.domain.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.ColumnDefault;
 import java.math.BigDecimal;
 import java.util.UUID;
 
@@ -32,6 +33,14 @@ public class SalesReturnLine extends BaseEntity {
   @Column(nullable = false, precision = 14, scale = 2)
   private BigDecimal amount;
 
+  @Column(name = "unit_price", nullable = false, precision = 14, scale = 2)
+  @ColumnDefault("0")
+  private BigDecimal unitPrice = BigDecimal.ZERO;
+
+  @Column(name = "sales_amount", nullable = false, precision = 14, scale = 2)
+  @ColumnDefault("0")
+  private BigDecimal salesAmount = BigDecimal.ZERO;
+
   public UUID getReturnId() { return returnId; }
   public void setReturnId(UUID returnId) { this.returnId = returnId; }
   public UUID getShipmentLineId() { return shipmentLineId; }
@@ -46,4 +55,8 @@ public class SalesReturnLine extends BaseEntity {
   public void setUnitCost(BigDecimal unitCost) { this.unitCost = unitCost; }
   public BigDecimal getAmount() { return amount; }
   public void setAmount(BigDecimal amount) { this.amount = amount; }
+  public BigDecimal getUnitPrice() { return unitPrice; }
+  public void setUnitPrice(BigDecimal unitPrice) { this.unitPrice = unitPrice; }
+  public BigDecimal getSalesAmount() { return salesAmount; }
+  public void setSalesAmount(BigDecimal salesAmount) { this.salesAmount = salesAmount; }
 }

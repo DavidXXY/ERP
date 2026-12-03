@@ -2,6 +2,7 @@ package com.company.ops.api.modules.sales.dto;
 
 import com.company.ops.api.modules.sales.domain.SalesOrderStatus;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -26,6 +27,7 @@ public final class SalesDtos {
       @NotNull UUID customerId,
       UUID contractId,
       @NotNull LocalDate orderDate,
+      @DecimalMin("0") @DecimalMax("100") BigDecimal taxRate,
       @Size(max = 500) String remark,
       @NotEmpty List<@Valid SalesOrderLineRequest> lines
   ) {}
@@ -37,8 +39,8 @@ public final class SalesDtos {
 
   public record SalesOrderResponse(
       UUID id, String code, UUID customerId, String customerName, UUID contractId,
-      LocalDate orderDate, SalesOrderStatus status, BigDecimal totalAmount, String remark,
-      List<SalesOrderLineResponse> lines
+      LocalDate orderDate, SalesOrderStatus status, BigDecimal totalAmount, BigDecimal taxRate,
+      String remark, List<SalesOrderLineResponse> lines
   ) {}
 
   public record ShipmentLineRequest(
@@ -81,7 +83,7 @@ public final class SalesDtos {
 
   public record ReturnLineResponse(
       UUID id, UUID shipmentLineId, UUID partId, String partName, BigDecimal quantity,
-      BigDecimal unitCost, BigDecimal amount
+      BigDecimal unitCost, BigDecimal amount, BigDecimal unitPrice, BigDecimal salesAmount
   ) {}
 
   public record ReturnResponse(

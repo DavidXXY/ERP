@@ -116,3 +116,9 @@ ops:
     dev-password-reset-code: ${DEV_PASSWORD_RESET_CODE_RETURN:false}
   maintenance:
     plan-generation-cron: ${MAINTENANCE_PLAN_GENERATION_CRON:0 5 1 * * *}
+  ai:
+    enabled: ${AI_ENABLED:false}
+    base-url: ${AI_BASE_URL:https://api.openai.com/v1}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:gpt-4o-mini}
+    timeout-seconds: ${AI_TIMEOUT_SECONDS:30}

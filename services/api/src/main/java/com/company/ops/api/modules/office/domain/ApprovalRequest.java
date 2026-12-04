@@ -13,6 +13,8 @@ import java.time.OffsetDateTime;
 public class ApprovalRequest extends BaseEntity {
   @Column(nullable = false, length = 64) private String code;
   @Enumerated(EnumType.STRING) @Column(name = "approval_type", nullable = false, length = 80) private ApprovalType approvalType;
+  @Column(name = "source_type", length = 32) private String sourceType;
+  @Column(name = "source_id") private java.util.UUID sourceId;
   @Column(nullable = false, length = 180) private String title;
   @Column(name = "source_no", length = 64) private String sourceNo;
   @Column(precision = 14, scale = 2) private BigDecimal amount;
@@ -38,6 +40,8 @@ public class ApprovalRequest extends BaseEntity {
   @Column(name = "approval_plan_snapshot", columnDefinition = "text") private String approvalPlanSnapshot;
   public String getCode() { return code; } public void setCode(String v) { code = v; }
   public ApprovalType getApprovalType() { return approvalType; } public void setApprovalType(ApprovalType v) { approvalType = v; }
+  public String getSourceType() { return sourceType; } public void setSourceType(String v) { sourceType = v; }
+  public java.util.UUID getSourceId() { return sourceId; } public void setSourceId(java.util.UUID v) { sourceId = v; }
   public String getTitle() { return title; } public void setTitle(String v) { title = v; }
   public String getSourceNo() { return sourceNo; } public void setSourceNo(String v) { sourceNo = v; }
   public BigDecimal getAmount() { return amount; } public void setAmount(BigDecimal v) { amount = v; }

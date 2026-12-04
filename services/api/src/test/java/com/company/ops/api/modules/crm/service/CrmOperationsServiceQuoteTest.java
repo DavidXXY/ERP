@@ -57,6 +57,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
+import com.company.ops.api.modules.office.service.ApprovalLedgerService;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -67,8 +68,8 @@ class CrmOperationsServiceQuoteTest {
   private final UUID customerId = UUID.randomUUID();
   private final UUID ownerUserId = UUID.randomUUID();
 
-  @Mock
-  private CustomerRepository customerRepository;
+  @Mock private ApprovalLedgerService approvalLedgerService;
+  @Mock private CustomerRepository customerRepository;
   @Mock
   private OpportunityRepository opportunityRepository;
   @Mock

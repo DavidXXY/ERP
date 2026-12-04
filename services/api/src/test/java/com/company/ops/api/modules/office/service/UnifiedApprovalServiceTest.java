@@ -3,17 +3,12 @@ package com.company.ops.api.modules.office.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
-import com.company.ops.api.modules.crm.domain.ContractChangeRequest;
-import com.company.ops.api.modules.crm.domain.QuotePlan;
-import com.company.ops.api.modules.crm.domain.QuoteStatus;
 import com.company.ops.api.modules.crm.repository.ContractChangeRequestRepository;
 import com.company.ops.api.modules.crm.repository.QuotePlanRepository;
 import com.company.ops.api.modules.office.domain.ApprovalRequest;
 import com.company.ops.api.modules.office.domain.ApprovalStatus;
 import com.company.ops.api.modules.office.domain.ApprovalType;
 import com.company.ops.api.modules.office.repository.ApprovalRequestRepository;
-import com.company.ops.api.modules.project.domain.Project;
-import com.company.ops.api.modules.project.domain.ProjectApprovalStatus;
 import com.company.ops.api.modules.project.repository.ProjectRepository;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -31,51 +26,45 @@ class UnifiedApprovalServiceTest {
   @Mock private ProjectRepository projectRepository;
   @Mock private QuotePlanRepository quotePlanRepository;
   @Mock private ContractChangeRequestRepository contractChangeRepository;
+  @Mock private ApprovalLedgerService ledgerService;
   @InjectMocks private UnifiedApprovalService service;
 
   @Test
-  void mergesFourApprovalSourcesAndSortsBySubmittedAtDesc() {
+  void readsPendingItemsFromUnifiedLedgerAndSortsBySubmittedAtDesc() {
     OffsetDateTime base = OffsetDateTime.parse("2026-12-01T09:00:00+08:00");
 
-    ApprovalRequest oa = new ApprovalRequest();
-    oa.setCode("SP-001");
-    oa.setTitle("采购审批");
-    oa.setApprovalType(ApprovalType.PURCHASE);
-    oa.setAmount(new BigDecimal("1000"));
-    oa.setApplicantName("张三");
-    oa.setStatus(ApprovalStatus.PENDING);
-    oa.setCreatedAt(base);
+    ApprovalRequest oa = item("SP-001", "采购审批", ApprovalType.PURCHASE, null, null,
+        new BigDecimal("1000"), "张三", base);
+    ApprovalRequest project = item("PRJ-001", "数据中心项目", ApprovalType.PROJECT, "PROJECT",
+        java.util.UUID.randomUUID(), new BigDecimal("200000"), "李四", base.plusHours(1));
+    ApprovalRequest quote = item("Q-001", "报价审批 Q-001", ApprovalType.QUOTE, "QUOTE",
+        java.util.UUID.randomUUID(), new BigDecimal("50000"), "王五", base.plusHours(2));
+    ApprovalRequest change = item("C-001", "合同变更审批", ApprovalType.CONTRACT_CHANGE, "CONTRACT_CHANGE",
+        java.util.UUID.randomUUID(), BigDecimal.ZERO, "赵六", base.plusHours(3));
 
-    Project project = new Project();
-    project.setCode("PRJ-001");
-    project.setName("数据中心项目");
-    project.setContractAmount(new BigDecimal("200000"));
-    project.setManagerName("李四");
-    project.setApprovalStatus(ProjectApprovalStatus.PENDING);
-    project.setCreatedAt(base.plusHours(1));
-
-    QuotePlan quote = new QuotePlan();
-    quote.setCode("Q-001");
-    quote.setAmount(new BigDecimal("50000"));
-    quote.setCreatedBy("王五");
-    quote.setStatus(QuoteStatus.PENDING_APPROVAL);
-    quote.setUpdatedAt(base.plusHours(2));
-
-    ContractChangeRequest change = new ContractChangeRequest();
-    change.setContractId(java.util.UUID.randomUUID());
-    change.setRequestedBy("赵六");
-    change.setRequestedAt(base.plusHours(3));
-    change.setStatus("PENDING");
-
-    when(approvalRepository.findByStatusOrderByCreatedAtDesc(ApprovalStatus.PENDING)).thenReturn(List.of(oa));
-    when(projectRepository.findByApprovalStatus(ProjectApprovalStatus.PENDING)).thenReturn(List.of(project));
-    when(quotePlanRepository.findByStatusOrderByUpdatedAtDesc(QuoteStatus.PENDING_APPROVAL)).thenReturn(List.of(quote));
-    when(contractChangeRepository.findByStatusOrderByRequestedAtDesc("PENDING")).thenReturn(List.of(change));
+    when(approvalRepository.findByStatusOrderByCreatedAtDesc(ApprovalStatus.PENDING))
+        .thenReturn(List.of(oa, project, quote, change));
 
     var items = service.listPending();
 
     assertThat(items).hasSize(4);
     assertThat(items).extracting(item -> item.sourceType())
         .containsExactly("CONTRACT_CHANGE", "QUOTE", "PROJECT", "OA");
+    assertThat(items).extracting(item -> item.status()).containsOnly("PENDING");
+  }
+
+  private ApprovalRequest item(String code, String title, ApprovalType type, String sourceType,
+      java.util.UUID sourceId, BigDecimal amount, String applicant, OffsetDateTime createdAt) {
+    ApprovalRequest request = new ApprovalRequest();
+    request.setCode(code);
+    request.setTitle(title);
+    request.setApprovalType(type);
+    request.setSourceType(sourceType);
+    request.setSourceId(sourceId);
+    request.setAmount(amount);
+    request.setApplicantName(applicant);
+    request.setStatus(ApprovalStatus.PENDING);
+    request.setCreatedAt(createdAt);
+    return request;
   }
 }

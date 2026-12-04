@@ -4,6 +4,7 @@ import com.company.ops.api.common.exception.BusinessException;
 import com.company.ops.api.modules.office.dto.UnifiedApprovalDecisionDtos.UnifiedApprovalDecisionResponse;
 import com.company.ops.api.modules.office.service.approval.ApprovalDecisionCommand;
 import com.company.ops.api.modules.office.service.approval.ApprovalSourceHandler;
+import com.company.ops.api.modules.office.service.approval.ApprovalStatusNormalizer;
 import com.company.ops.api.modules.system.security.UserPrincipal;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -69,8 +70,14 @@ public class UnifiedApprovalActionService {
     if (trimmedComment.isBlank()) {
       trimmedComment = "APPROVED".equals(normalizedDecision) ? "同意" : "驳回";
     }
-    return handler.decide(
-        id, new ApprovalDecisionCommand(normalizedDecision, trimmedComment, currentActorName()));
+    UnifiedApprovalDecisionResponse response =
+        handler.decide(
+            id, new ApprovalDecisionCommand(normalizedDecision, trimmedComment, currentActorName()));
+    return new UnifiedApprovalDecisionResponse(
+        response.sourceType(),
+        response.id(),
+        ApprovalStatusNormalizer.canonical(response.status()),
+        response.message());
   }
 
   private static String normalize(String sourceType) {

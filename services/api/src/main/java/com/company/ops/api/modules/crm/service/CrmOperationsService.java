@@ -28,6 +28,9 @@ import com.company.ops.api.modules.crm.dto.CrmOperationsDtos.AdvanceOpportunityR
 import com.company.ops.api.modules.crm.dto.CrmOperationsDtos.ContractResponse;
 import com.company.ops.api.modules.crm.dto.CrmOperationsDtos.ConvertQuoteRequest;
 import com.company.ops.api.modules.crm.dto.CrmOperationsDtos.CreateFollowUpRequest;
+import com.company.ops.api.modules.office.domain.ApprovalStatus;
+import com.company.ops.api.modules.office.domain.ApprovalType;
+import com.company.ops.api.modules.office.service.ApprovalLedgerService;
 import com.company.ops.api.modules.crm.dto.CrmOperationsDtos.CreateChildOrderRequest;
 import com.company.ops.api.modules.crm.dto.CrmOperationsDtos.CreateOpportunityRequest;
 import com.company.ops.api.modules.crm.dto.CrmOperationsDtos.CreateQuoteRequest;
@@ -121,6 +124,7 @@ public class CrmOperationsService {
   private final ProjectRepository projectRepository;
   private final CrmAttachmentRepository attachmentRepository;
   private final DataScopeService dataScopeService;
+  private final ApprovalLedgerService approvalLedgerService;
   private final QualificationEmployeeRepository qualificationEmployeeRepository;
 
   @jakarta.persistence.PersistenceContext
@@ -145,9 +149,11 @@ public class CrmOperationsService {
       ProjectRepository projectRepository,
       CrmAttachmentRepository attachmentRepository,
       CodeGenerator codeGenerator,
+      ApprovalLedgerService approvalLedgerService,
       DataScopeService dataScopeService,
       QualificationEmployeeRepository qualificationEmployeeRepository) {
     this.codeGenerator = codeGenerator;
+    this.approvalLedgerService = approvalLedgerService;
     this.customerRepository = customerRepository;
     this.opportunityRepository = opportunityRepository;
     this.quoteRepository = quoteRepository;
@@ -468,6 +474,8 @@ public class CrmOperationsService {
     validateQuoteBudgetForSubmit(quote);
     quote.setStatus(QuoteStatus.PENDING_APPROVAL);
     QuotePlan saved = quoteRepository.save(quote);
+    approvalLedgerService.submit("QUOTE", saved.getId(), ApprovalType.QUOTE, saved.getCode(),
+        "报价审批 " + saved.getCode(), saved.getCode(), saved.getAmount(), currentActorName(), "报价审批");
     return toQuote(
         saved,
         customerMap(nullableId(saved.getCustomerId())),
@@ -490,6 +498,9 @@ public class CrmOperationsService {
       quote.setStatus(QuoteStatus.REJECTED);
     }
     quoteRepository.save(quote);
+    approvalLedgerService.complete("QUOTE", quote.getId(),
+        request.decision() == ApprovalDecision.APPROVED ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED,
+        currentActorName(), request.comment());
 
     QuoteApprovalRecord approval = new QuoteApprovalRecord();
     approval.setQuoteId(quote.getId());
@@ -1883,6 +1894,9 @@ public class CrmOperationsService {
     change.setRequestedAt(java.time.OffsetDateTime.now());
     change.setStatus("PENDING");
     ContractChangeRequest saved = changeRepository.save(change);
+    approvalLedgerService.submit("CONTRACT_CHANGE", saved.getId(), ApprovalType.CONTRACT_CHANGE,
+        "CHG-" + saved.getId(), "合同变更审批", saved.getContractId().toString(),
+        java.math.BigDecimal.ZERO, saved.getRequestedBy(), saved.getReason());
     return toContractChangeResponse(saved);
   }
 
@@ -1905,7 +1919,10 @@ public class CrmOperationsService {
     change.setApprovedBy(currentActorName());
     change.setApprovedAt(java.time.OffsetDateTime.now());
     change.setApprovalComment(comment);
-    return toContractChangeResponse(changeRepository.save(change));
+    ContractChangeRequest saved = changeRepository.save(change);
+    approvalLedgerService.complete("CONTRACT_CHANGE", saved.getId(), ApprovalStatus.APPROVED,
+        currentActorName(), comment);
+    return toContractChangeResponse(saved);
   }
 
   @Transactional
@@ -1926,7 +1943,10 @@ public class CrmOperationsService {
     change.setApprovedBy(currentActorName());
     change.setApprovedAt(java.time.OffsetDateTime.now());
     change.setApprovalComment(comment);
-    return toContractChangeResponse(changeRepository.save(change));
+    ContractChangeRequest saved = changeRepository.save(change);
+    approvalLedgerService.complete("CONTRACT_CHANGE", saved.getId(), ApprovalStatus.REJECTED,
+        currentActorName(), comment);
+    return toContractChangeResponse(saved);
   }
 
   private void applyContractChanges(ContractChangeRequest change) {

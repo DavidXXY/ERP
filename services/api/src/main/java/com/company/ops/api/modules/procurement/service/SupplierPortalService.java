@@ -84,6 +84,8 @@ public class SupplierPortalService {
   private final ProcurementContractRepository contracts;
   private final ProcurementOrderDocumentRepository orderDocuments;
   private final PurchaseOrderRepository orders;
+  private final SupplierPortalViewMapper viewMapper;
+  private final SupplierPortalFinanceService financeService;
   private final GoodsReceiptRepository receipts;
   private final PurchaseOrderChangeRepository orderChanges;
   private final SupplierInvoiceSubmissionRepository invoiceSubmissions;
@@ -161,6 +163,8 @@ public class SupplierPortalService {
     this.contracts = contracts;
     this.orderDocuments = orderDocuments;
     this.orders = orders;
+    this.viewMapper = new SupplierPortalViewMapper(orders, orderDocuments);
+    this.financeService = new SupplierPortalFinanceService(accounts, suppliers, invoices, payables, invoiceSubmissions, orders, storage, viewMapper);
     this.receipts = receipts;
     this.orderChanges = orderChanges;
     this.invoiceSubmissions = invoiceSubmissions;
@@ -861,7 +865,7 @@ public class SupplierPortalService {
   @Transactional(readOnly = true)
   public List<PortalChangeRequestResponse> listChangeRequests(SupplierPortalPrincipal principal) {
     return supplierChanges.findBySupplierIdOrderByCreatedAtDesc(principal.supplierId()).stream()
-        .map(this::changeView).toList();
+        .map(viewMapper::changeView).toList();
   }
 
   @Transactional
@@ -905,7 +909,7 @@ public class SupplierPortalService {
     change.setRequestedByName(principal.contactName());
     change.setRequestSource("PORTAL");
     change.setStatus("PENDING");
-    return changeView(supplierChanges.save(change));
+    return viewMapper.changeView(supplierChanges.save(change));
   }
 
   @Transactional(readOnly = true)
@@ -1056,13 +1060,32 @@ public class SupplierPortalService {
   @Transactional(readOnly = true)
   public List<ProcurementShipmentResponse> listMyShipments(SupplierPortalPrincipal principal) {
     return shipments.findBySupplierIdOrderByCreatedAtDesc(principal.supplierId()).stream()
-        .map(item -> shipmentView(item, null)).toList();
+        .map(item -> viewMapper.shipmentView(item, null)).toList();
+  }
+
+@Transactional(readOnly = true)
+  public List<Map<String, Object>> listMyInvoices(SupplierPortalPrincipal principal) {
+    return financeService.listMyInvoices(principal);
   }
 
   @Transactional(readOnly = true)
-  public List<Map<String, Object>> listMyInvoices(SupplierPortalPrincipal principal) {
-    return invoices.findBySupplierIdOrderByCreatedAtDesc(principal.supplierId()).stream()
-        .map(this::invoiceView).toList();
+  public List<Map<String, Object>> listMyPayables(SupplierPortalPrincipal principal) {
+    return financeService.listMyPayables(principal);
+  }
+
+  @Transactional(readOnly = true)
+  public Resource loadPaymentReceipt(SupplierPortalPrincipal principal, UUID payableId) {
+    return financeService.loadPaymentReceipt(principal, payableId);
+  }
+
+  @Transactional(readOnly = true)
+  public Map<String, Object> financeSummary(SupplierPortalPrincipal principal) {
+    return financeService.financeSummary(principal);
+  }
+
+  @Transactional(readOnly = true)
+  public byte[] exportFinanceExcel(SupplierPortalPrincipal principal) {
+    return financeService.exportFinanceExcel(principal);
   }
 
   @Transactional
@@ -1121,7 +1144,7 @@ public class SupplierPortalService {
               + "，发票号 " + invoiceNo + "），请及时审核。",
           "INVOICE_SUBMISSION", saved.getId(),
           "PORTAL_INVOICE_SUBMISSION:" + saved.getId());
-      return invoiceSubmissionView(saved, order.getCode(), null);
+      return viewMapper.invoiceSubmissionView(saved, order.getCode(), null);
     } catch (RuntimeException exception) {
       if (stored != null) storage.delete(stored.relativePath());
       throw exception;
@@ -1133,7 +1156,7 @@ public class SupplierPortalService {
       SupplierPortalPrincipal principal
   ) {
     return invoiceSubmissions.findBySupplierIdOrderByCreatedAtDesc(principal.supplierId()).stream()
-        .map(item -> invoiceSubmissionView(item, orderCode(item.getOrderId()), null))
+        .map(item -> viewMapper.invoiceSubmissionView(item, orderCode(item.getOrderId()), null))
         .toList();
   }
 
@@ -1157,256 +1180,6 @@ public class SupplierPortalService {
     }
     invoiceSubmissions.delete(submission);
     storage.deleteInNamespace("supplier-invoices", submission.getObjectKey());
-  }
-
-  @Transactional(readOnly = true)
-  public List<Map<String, Object>> listMyPayables(SupplierPortalPrincipal principal) {
-    return payables.findBySupplierIdOrderByCreatedAtDesc(principal.supplierId()).stream()
-        .map(this::payableView).toList();
-  }
-
-  @Transactional(readOnly = true)
-  public Resource loadPaymentReceipt(SupplierPortalPrincipal principal, UUID payableId) {
-    requireActiveSupplier(principal);
-    ProcurementPayable payable = payables.findById(payableId)
-        .orElseThrow(() -> new BusinessException("应付单不存在"));
-    if (!payable.getSupplierId().equals(principal.supplierId())) {
-      throw new BusinessException("无权访问该付款回单");
-    }
-    if (payable.getPaymentReceiptObjectKey() == null) {
-      throw new BusinessException("该应付单尚未上传付款回单");
-    }
-    return storage.loadInNamespace("payment-receipts", payable.getPaymentReceiptObjectKey());
-  }
-
-  @Transactional(readOnly = true)
-  public Map<String, Object> financeSummary(SupplierPortalPrincipal principal) {
-    UUID supplierId = principal.supplierId();
-    SupplierInvoiceRepository.InvoiceSupplierTotals invoiceTotals =
-        invoices.aggregateBySupplier(supplierId);
-    ProcurementPayableRepository.PayableSupplierTotals payableTotals =
-        payables.aggregateBySupplier(supplierId, LocalDate.now(),
-            PayableStatus.PAID, PayableStatus.CANCELLED);
-    List<SupplierInvoice> myInvoices = invoices.findBySupplierIdOrderByCreatedAtDesc(supplierId);
-    BigDecimal payableAmount = payableTotals.getPayableAmount();
-    BigDecimal paidAmount = payableTotals.getPaidAmount();
-    BigDecimal approvedAmount = myInvoices.stream()
-        .filter(invoice -> "APPROVED".equals(invoice.getApprovalStatus()))
-        .map(SupplierInvoice::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-    BigDecimal differenceAmount = myInvoices.stream()
-        .filter(invoice -> "MISMATCH".equals(invoice.getMatchStatus()))
-        .map(invoice -> value(invoice.getDifferenceAmount()))
-        .reduce(BigDecimal.ZERO, BigDecimal::add);
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("invoiceCount", invoiceTotals.getInvoiceCount());
-    view.put("invoiceAmount", invoiceTotals.getInvoiceAmount());
-    view.put("invoiceApprovedAmount", approvedAmount);
-    view.put("invoiceDifferenceAmount", differenceAmount);
-    view.put("pendingInvoiceApprovals", myInvoices.stream()
-        .filter(invoice -> "PENDING".equals(invoice.getApprovalStatus())).count());
-    view.put("matchedInvoiceCount", myInvoices.stream()
-        .filter(invoice -> "MATCHED".equals(invoice.getMatchStatus())).count());
-    view.put("payableCount", payableTotals.getPayableCount());
-    view.put("payableAmount", payableAmount);
-    view.put("paidAmount", paidAmount);
-    view.put("outstandingAmount", payableAmount.subtract(paidAmount));
-    view.put("overdueAmount", payableTotals.getOverdueAmount());
-    return view;
-  }
-  @Transactional(readOnly = true)
-  public byte[] exportFinanceExcel(SupplierPortalPrincipal principal) {
-    UUID supplierId = principal.supplierId();
-    try (Workbook workbook = new XSSFWorkbook()) {
-      Map<String, Object> summary = financeSummary(principal);
-      Sheet summarySheet = workbook.createSheet("对账汇总");
-      String[] summaryHeaders = {"累计开票", "已审批开票", "发票差异", "待审批发票数", "已匹配发票数",
-          "应付总额", "已付金额", "待付金额", "逾期未付"};
-      headerRow(summarySheet, summaryHeaders);
-      Row summaryRow = summarySheet.createRow(1);
-      int sc = 0;
-      cell(summaryRow, sc++, summary.get("invoiceAmount"));
-      cell(summaryRow, sc++, summary.get("invoiceApprovedAmount"));
-      cell(summaryRow, sc++, summary.get("invoiceDifferenceAmount"));
-      cell(summaryRow, sc++, summary.get("pendingInvoiceApprovals"));
-      cell(summaryRow, sc++, summary.get("matchedInvoiceCount"));
-      cell(summaryRow, sc++, summary.get("payableAmount"));
-      cell(summaryRow, sc++, summary.get("paidAmount"));
-      cell(summaryRow, sc++, summary.get("outstandingAmount"));
-      cell(summaryRow, sc++, summary.get("overdueAmount"));
-      autoSize(summarySheet, summaryHeaders.length);
-
-      Sheet invoiceSheet = workbook.createSheet("发票记录");
-      String[] invoiceHeaders = {"发票号", "订单", "开票日期", "金额", "状态", "核验", "审批", "匹配",
-          "已匹配金额", "差异金额", "备注", "创建时间"};
-      headerRow(invoiceSheet, invoiceHeaders);
-      int rowIndex = 1;
-      for (Map<String, Object> invoice : listMyInvoices(principal)) {
-        Row row = invoiceSheet.createRow(rowIndex++);
-        int c = 0;
-        cell(row, c++, invoice.get("invoiceNo"));
-        cell(row, c++, invoice.get("orderCode"));
-        cell(row, c++, invoice.get("invoiceDate"));
-        cell(row, c++, invoice.get("amount"));
-        cell(row, c++, invoice.get("status"));
-        cell(row, c++, invoice.get("verificationStatus"));
-        cell(row, c++, invoice.get("approvalStatus"));
-        cell(row, c++, invoice.get("matchStatus"));
-        cell(row, c++, invoice.get("matchedAmount"));
-        cell(row, c++, invoice.get("differenceAmount"));
-        cell(row, c++, invoice.get("remark"));
-        cell(row, c++, invoice.get("createdAt"));
-      }
-      autoSize(invoiceSheet, invoiceHeaders.length);
-
-      Sheet payableSheet = workbook.createSheet("应付与付款");
-      String[] payableHeaders = {"应付单号", "订单", "应付金额", "冲减金额", "实际应付",
-          "已付金额", "待付金额", "待退金额", "到期日", "是否逾期", "付款日期", "付款说明",
-          "回单文件", "状态", "创建时间"};
-      headerRow(payableSheet, payableHeaders);
-      rowIndex = 1;
-      LocalDate today = LocalDate.now();
-      for (Map<String, Object> payable : listMyPayables(principal)) {
-        Row row = payableSheet.createRow(rowIndex++);
-        int c = 0;
-        cell(row, c++, payable.get("code"));
-        cell(row, c++, payable.get("orderCode"));
-        cell(row, c++, payable.get("amount"));
-        cell(row, c++, payable.get("adjustedAmount"));
-        cell(row, c++, payable.get("effectiveAmount"));
-        cell(row, c++, payable.get("paidAmount"));
-        cell(row, c++, payable.get("outstandingAmount"));
-        cell(row, c++, payable.get("refundAmount"));
-        cell(row, c++, payable.get("dueDate"));
-        BigDecimal outstanding = (BigDecimal) payable.get("outstandingAmount");
-        LocalDate dueDate = (LocalDate) payable.get("dueDate");
-        boolean overdue = outstanding != null && outstanding.signum() > 0
-            && dueDate != null && dueDate.isBefore(today);
-        cell(row, c++, overdue ? "是" : "否");
-        cell(row, c++, payable.get("paidAt"));
-        cell(row, c++, payable.get("paymentNote"));
-        cell(row, c++, payable.get("paymentReceiptFileName"));
-        cell(row, c++, payable.get("status"));
-        cell(row, c++, payable.get("createdAt"));
-      }
-      autoSize(payableSheet, payableHeaders.length);
-
-      Sheet submissionSheet = workbook.createSheet("开票资料");
-      String[] submissionHeaders = {"发票号", "订单", "金额", "税率%", "开票日期", "状态",
-          "审核意见", "附件", "提交时间"};
-      headerRow(submissionSheet, submissionHeaders);
-      rowIndex = 1;
-      for (SupplierInvoiceSubmission submission
-          : invoiceSubmissions.findBySupplierIdOrderByCreatedAtDesc(supplierId)) {
-        InvoiceSubmissionResponse view = invoiceSubmissionView(
-            submission, orderCode(submission.getOrderId()), null);
-        Row row = submissionSheet.createRow(rowIndex++);
-        int c = 0;
-        cell(row, c++, view.invoiceNo());
-        cell(row, c++, view.orderCode());
-        cell(row, c++, view.amount());
-        cell(row, c++, view.taxRate());
-        cell(row, c++, view.invoiceDate());
-        cell(row, c++, view.status());
-        cell(row, c++, view.reviewComment());
-        cell(row, c++, view.fileName());
-        cell(row, c++, view.createdAt());
-      }
-      autoSize(submissionSheet, submissionHeaders.length);
-      return toBytes(workbook);
-    } catch (RuntimeException ex) {
-      throw ex;
-    } catch (Exception ex) {
-      throw new BusinessException("生成对账 Excel 失败");
-    }
-  }
-
-  private void headerRow(Sheet sheet, String[] headers) {
-    CellStyle style = sheet.getWorkbook().createCellStyle();
-    org.apache.poi.ss.usermodel.Font font = sheet.getWorkbook().createFont();
-    font.setBold(true);
-    style.setFont(font);
-    Row row = sheet.createRow(0);
-    for (int i = 0; i < headers.length; i++) {
-      Cell cell = row.createCell(i);
-      cell.setCellValue(headers[i]);
-      cell.setCellStyle(style);
-    }
-  }
-
-  private void autoSize(Sheet sheet, int columns) {
-    for (int i = 0; i < columns; i++) {
-      sheet.autoSizeColumn(i);
-    }
-  }
-
-  private void cell(Row row, int col, Object value) {
-    Cell cell = row.createCell(col);
-    if (value == null) {
-      cell.setCellValue("");
-    } else if (value instanceof BigDecimal number) {
-      cell.setCellValue(number.doubleValue());
-    } else if (value instanceof Number number) {
-      cell.setCellValue(number.doubleValue());
-    } else if (value instanceof LocalDate date) {
-      cell.setCellValue(date.toString());
-    } else if (value instanceof OffsetDateTime dateTime) {
-      cell.setCellValue(dateTime.toLocalDateTime().toString().replace("T", " "));
-    } else {
-      cell.setCellValue(CsvUtils.sanitizeCell(value.toString()));
-    }
-  }
-
-  private byte[] toBytes(Workbook workbook) throws Exception {
-    ByteArrayOutputStream out = new ByteArrayOutputStream();
-    workbook.write(out);
-    return out.toByteArray();
-  }
-  private Map<String, Object> invoiceView(SupplierInvoice invoice) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", invoice.getId());
-    view.put("code", invoice.getCode());
-    view.put("invoiceNo", invoice.getInvoiceNo());
-    view.put("orderCode", orderCode(invoice.getOrderId()));
-    view.put("amount", invoice.getAmount());
-    view.put("taxRate", invoice.getTaxRate());
-    view.put("invoiceDate", invoice.getInvoiceDate());
-    view.put("status", invoice.getStatus());
-    view.put("approvalStatus", invoice.getApprovalStatus());
-    view.put("verificationStatus", invoice.getVerificationStatus());
-    view.put("matchStatus", invoice.getMatchStatus());
-    view.put("matchedAmount", invoice.getMatchedAmount());
-    view.put("differenceAmount", invoice.getDifferenceAmount());
-    view.put("remark", invoice.getRemark());
-    view.put("createdAt", invoice.getCreatedAt());
-    return view;
-  }
-
-  private Map<String, Object> payableView(ProcurementPayable payable) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    BigDecimal adjusted = value(payable.getAdjustedAmount());
-    BigDecimal effective = value(payable.getAmount()).subtract(adjusted);
-    BigDecimal paid = value(payable.getPaidAmount());
-    view.put("id", payable.getId());
-    view.put("code", payable.getCode());
-    view.put("orderCode", orderCode(payable.getOrderId()));
-    view.put("amount", payable.getAmount());
-    view.put("adjustedAmount", adjusted);
-    view.put("effectiveAmount", effective);
-    view.put("taxRate", payable.getTaxRate());
-    view.put("paidAmount", paid);
-    view.put("outstandingAmount", effective.subtract(paid).max(BigDecimal.ZERO));
-    view.put("refundAmount", paid.subtract(effective).max(BigDecimal.ZERO));
-    view.put("dueDate", payable.getDueDate());
-    view.put("status", payable.getStatus() == null ? null : payable.getStatus().name());
-    view.put("paidAt", payable.getPaidAt());
-    view.put("paymentNote", payable.getPaymentNote());
-    view.put("paymentReceiptFileName", payable.getPaymentReceiptFileName());
-    view.put("paymentReceiptContentType", payable.getPaymentReceiptContentType());
-    view.put("paymentReceiptSizeBytes", payable.getPaymentReceiptSizeBytes());
-    view.put("paymentReceiptUploadedBy", payable.getPaymentReceiptUploadedBy());
-    view.put("paymentReceiptUploadedAt", payable.getPaymentReceiptUploadedAt());
-    view.put("createdAt", payable.getCreatedAt());
-    return view;
   }
 
   private String orderCode(UUID orderId) {
@@ -1454,7 +1227,7 @@ public class SupplierPortalService {
       if ("REJECTED".equals(contract.getStatus()) || "SUPERSEDED".equals(contract.getStatus())) continue;
       Map<String, Object> entry = new LinkedHashMap<>();
       entry.put("order", null);
-      entry.put("contract", contractView(contract));
+      entry.put("contract", viewMapper.contractView(contract));
       entry.put("inquiry", inquiryRef(contract.getInquiryId()));
       entry.put("quote", contract.getInquiryId() == null
           ? null : selectedQuoteView(contract.getInquiryId(), supplierId));
@@ -1478,53 +1251,21 @@ public class SupplierPortalService {
       List<ProcurementOrderDocument> orderDocuments
   ) {
     Map<String, Object> entry = new LinkedHashMap<>();
-    entry.put("order", orderView(order));
-    entry.put("contract", contract == null ? null : contractView(contract));
+    entry.put("order", viewMapper.orderView(order));
+    entry.put("contract", contract == null ? null : viewMapper.contractView(contract));
     entry.put("inquiry", inquiryRef(order.getInquiryId()));
     entry.put("quote", order.getInquiryId() == null
         ? null : selectedQuoteView(order.getInquiryId(), order.getSupplierId()));
     entry.put("quoteAttachments", order.getInquiryId() == null
         ? List.of() : quoteAttachmentsView(order.getInquiryId(), order.getSupplierId()));
     entry.put("shipments", orderShipments.stream()
-        .map(item -> shipmentView(item, order.getCode())).toList());
-    entry.put("receipts", orderReceipts.stream().map(this::receiptView).toList());
-    entry.put("changes", orderChanges.stream().map(this::orderChangeView).toList());
-    entry.put("documents", orderDocuments.stream().map(this::orderDocumentView).toList());
+        .map(item -> viewMapper.shipmentView(item, order.getCode())).toList());
+    entry.put("receipts", orderReceipts.stream().map(viewMapper::receiptView).toList());
+    entry.put("changes", orderChanges.stream().map(viewMapper::orderChangeView).toList());
+    entry.put("documents", orderDocuments.stream().map(viewMapper::orderDocumentView).toList());
     return entry;
   }
 
-  private Map<String, Object> orderView(PurchaseOrder order) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", order.getId());
-    view.put("code", order.getCode());
-    view.put("partName", order.getPartName());
-    view.put("orderedQty", order.getOrderedQty());
-    view.put("receivedQty", order.getReceivedQty());
-    view.put("unitPrice", order.getUnitPrice());
-    view.put("taxRate", order.getTaxRate());
-    view.put("orderAmount", order.getOrderAmount());
-    BigDecimal materialAmount = value(order.getOrderedQty()).multiply(value(order.getUnitPrice()));
-    BigDecimal remainingQty = value(order.getOrderedQty()).subtract(value(order.getReceivedQty()));
-    view.put("materialAmount", materialAmount);
-    view.put("remainingQty", remainingQty);
-    view.put("remainingAmount", remainingQty.multiply(value(order.getUnitPrice())));
-    view.put("currency", order.getCurrency());
-    view.put("freightAmount", order.getFreightAmount());
-    view.put("status", order.getStatus() == null ? null : order.getStatus().name());
-    view.put("approvalStatus", order.getApprovalStatus() == null ? null : order.getApprovalStatus().name());
-    view.put("approvalComment", order.getApprovalComment());
-    view.put("approverName", order.getApproverName());
-    view.put("approvedAt", order.getApprovedAt());
-    view.put("expectedDeliveryDate",
-        order.getExpectedDeliveryDate() == null ? "" : order.getExpectedDeliveryDate().toString());
-    view.put("costTargetName", order.getCostTargetName());
-    view.put("sourceReason", order.getSourceReason());
-    view.put("responsibleName", order.getResponsibleName());
-    view.put("submittedAt", order.getSubmittedAt());
-    view.put("closedAt", order.getClosedAt());
-    view.put("createdAt", order.getCreatedAt());
-    return view;
-  }
 
   private Map<String, Object> selectedQuoteView(UUID inquiryId, UUID supplierId) {
     SupplierQuotation quote = quotes.findByInquiryIdAndSupplierId(inquiryId, supplierId).orElse(null);
@@ -1539,56 +1280,7 @@ public class SupplierPortalService {
         .map(this::attachment).toList();
   }
 
-  private Map<String, Object> receiptView(GoodsReceipt receipt) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", receipt.getId());
-    view.put("code", receipt.getCode());
-    view.put("quantity", receipt.getQuantity());
-    view.put("unitPrice", receipt.getUnitPrice());
-    view.put("taxRate", receipt.getTaxRate());
-    view.put("amount", receipt.getAmount());
-    view.put("receivedDate", receipt.getReceivedDate());
-    view.put("deliveryNo", receipt.getDeliveryNo());
-    view.put("carrier", receipt.getCarrier());
-    view.put("receiverName", receipt.getReceiverName());
-    view.put("inspectionStatus", receipt.getInspectionStatus());
-    view.put("qualifiedQty", receipt.getQualifiedQty());
-    view.put("rejectedQty", receipt.getRejectedQty());
-    view.put("inspectorName", receipt.getInspectorName());
-    view.put("inspectionComment", receipt.getInspectionComment());
-    view.put("inspectedAt", receipt.getInspectedAt());
-    view.put("appealStatus", receipt.getAppealStatus());
-    view.put("appealReason", receipt.getAppealReason());
-    view.put("appealedAt", receipt.getAppealedAt());
-    view.put("appealResolution", receipt.getAppealResolution());
-    view.put("appealReviewComment", receipt.getAppealReviewComment());
-    view.put("appealReviewedBy", receipt.getAppealReviewedBy());
-    view.put("appealReviewedAt", receipt.getAppealReviewedAt());
-    return view;
-  }
 
-  private Map<String, Object> orderChangeView(PurchaseOrderChange change) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", change.getId());
-    view.put("changeNo", change.getChangeNo());
-    view.put("changeType", change.getChangeType());
-    view.put("quantityBefore", change.getQuantityBefore());
-    view.put("quantityAfter", change.getQuantityAfter());
-    view.put("unitPriceBefore", change.getUnitPriceBefore());
-    view.put("unitPriceAfter", change.getUnitPriceAfter());
-    view.put("expectedDateBefore", change.getExpectedDateBefore());
-    view.put("expectedDateAfter", change.getExpectedDateAfter());
-    view.put("reason", change.getReason());
-    view.put("status", change.getStatus());
-    view.put("createdByName", change.getCreatedByName());
-    view.put("decidedByName", change.getDecidedByName());
-    view.put("decisionComment", change.getDecisionComment());
-    view.put("supplierResponse", change.getSupplierResponse());
-    view.put("supplierComment", change.getSupplierComment());
-    view.put("supplierRespondedAt", change.getSupplierRespondedAt());
-    view.put("createdAt", change.getCreatedAt());
-    return view;
-  }
 
   @Transactional
   public Map<String, Object> respondOrderChange(
@@ -1621,7 +1313,7 @@ public class SupplierPortalService {
     change.setSupplierResponse(response);
     change.setSupplierComment(trim(request.comment()));
     change.setSupplierRespondedAt(OffsetDateTime.now());
-    return orderChangeView(orderChanges.save(change));
+    return viewMapper.orderChangeView(orderChanges.save(change));
   }
 
   @Transactional
@@ -1655,7 +1347,7 @@ public class SupplierPortalService {
             + " 的收货记录发起质检申诉，请及时处理。",
         "APPEAL", receipt.getId(),
         "PORTAL_RECEIPT_APPEAL:" + receipt.getId());
-    return receiptView(receipts.save(receipt));
+    return viewMapper.receiptView(receipts.save(receipt));
   }
 
   private Map<String, Object> inquiryRef(UUID inquiryId) {
@@ -1709,7 +1401,7 @@ public class SupplierPortalService {
     ProcurementShipment saved = shipments.save(shipment);
     recordActivity(requireAccount(principal.accountId()), "SHIPMENT_CREATE",
         "回传发货信息 " + order.getCode() + "，送货单号 " + (saved.getDeliveryNo() == null ? "—" : saved.getDeliveryNo()), null);
-    return shipmentView(saved, order.getCode());
+    return viewMapper.shipmentView(saved, order.getCode());
   }
 
   @Transactional
@@ -1740,7 +1432,7 @@ public class SupplierPortalService {
     PurchaseOrder order = orders.findById(saved.getOrderId()).orElse(null);
     recordActivity(requireAccount(principal.accountId()), "SHIPMENT_UPDATE",
         "修改发货信息 " + (order == null ? "" : order.getCode() + "，") + "送货单号 " + deliveryNo, null);
-    return shipmentView(saved, order == null ? null : order.getCode());
+    return viewMapper.shipmentView(saved, order == null ? null : order.getCode());
   }
 
   @Transactional
@@ -1827,20 +1519,6 @@ public class SupplierPortalService {
         .orElseThrow(() -> new BusinessException("开票资料不存在"));
   }
 
-  private InvoiceSubmissionResponse invoiceSubmissionView(
-      SupplierInvoiceSubmission item,
-      String orderCode,
-      String supplierName
-  ) {
-    return new InvoiceSubmissionResponse(
-        item.getId(), item.getOrderId(), orderCode, supplierName,
-        item.getInvoiceNo(), item.getAmount(), item.getTaxRate(),
-        item.getInvoiceDate(), item.getRemark(), item.getFileName(),
-        item.getContentType(), item.getSizeBytes(), item.getStatus(),
-        item.getReviewComment(), item.getReviewedBy(), item.getReviewedAt(),
-        item.getCreatedAt());
-  }
-
   private void assertUploadAllowed(
       MultipartFile file,
       long count,
@@ -1877,13 +1555,6 @@ public class SupplierPortalService {
         item.getSha256(), item.getCreatedAt());
   }
 
-  private ProcurementShipmentResponse shipmentView(ProcurementShipment item, String orderCode) {
-    return new ProcurementShipmentResponse(
-        item.getId(), item.getOrderId(), orderCode, item.getSupplierId(), null,
-        item.getDeliveryNo(), item.getCarrier(), item.getExpectedArrival(),
-        item.getRemark(), item.getStatus(), null, item.getCreatedAt(),
-        item.getReviewComment(), item.getReviewedBy(), item.getReviewedAt());
-  }
 
   @Transactional
   public Map<String, Object> acknowledgeContract(
@@ -1903,7 +1574,7 @@ public class SupplierPortalService {
     contracts.save(contract);
     recordActivity(requireAccount(principal.accountId()), "CONTRACT_ACK",
         "确认中标合同 " + contract.getContractNo(), null);
-    return contractView(contract);
+    return viewMapper.contractView(contract);
   }
 
   private String temporaryPassword(String username) {
@@ -2190,7 +1861,7 @@ public class SupplierPortalService {
     ProcurementContract contract = awarded
         ? contracts.findFirstByInquiryIdAndSupplierIdOrderByCreatedAtDesc(inquiry.getId(), supplierId).orElse(null)
         : null;
-    view.put("contract", contract == null ? null : contractView(contract));
+    view.put("contract", contract == null ? null : viewMapper.contractView(contract));
     view.put("attachments", quote == null ? List.of() : quoteAttachments.findByQuoteIdOrderByCreatedAtDesc(quote.getId())
         .stream().map(this::attachment).toList());
     view.put("clarifications", clarifications.findByInquiryIdAndSupplierIdOrderByAskedAtAsc(inquiry.getId(), supplierId)
@@ -2198,40 +1869,7 @@ public class SupplierPortalService {
     return view;
   }
 
-  private Map<String, Object> contractView(ProcurementContract contract) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", contract.getId());
-    view.put("contractNo", contract.getContractNo());
-    view.put("name", contract.getName());
-    view.put("amount", contract.getAmount());
-    view.put("currency", contract.getCurrency());
-    view.put("status", contract.getStatus());
-    view.put("approvalStatus", contract.getApprovalStatus());
-    view.put("startDate", contract.getStartDate() == null ? "" : contract.getStartDate().toString());
-    view.put("endDate", contract.getEndDate() == null ? "" : contract.getEndDate().toString());
-    view.put("paymentTerms", contract.getPaymentTerms());
-    view.put("sourceType", contract.getSourceType());
-    view.put("remark", contract.getRemark());
-    view.put("orderId", contract.getOrderId());
-    view.put("acknowledged", contract.getAcknowledgedAt() != null);
-    view.put("acknowledgedAt", contract.getAcknowledgedAt());
-    view.put("acknowledgedByName", contract.getAcknowledgedByName());
-    view.put("documents", contract.getOrderId() == null ? List.of()
-        : orderDocuments.findByOrderIdOrderByCreatedAtDesc(contract.getOrderId()).stream()
-            .map(this::orderDocumentView).toList());
-    return view;
-  }
 
-  private Map<String, Object> orderDocumentView(ProcurementOrderDocument document) {
-    Map<String, Object> view = new LinkedHashMap<>();
-    view.put("id", document.getId());
-    view.put("fileName", document.getFileName());
-    view.put("contentType", document.getContentType());
-    view.put("sizeBytes", document.getSizeBytes());
-    view.put("uploadedBy", document.getUploadedBy());
-    view.put("uploadedAt", document.getUploadedAt());
-    return view;
-  }
 
   private Map<String, Object> portalQuote(SupplierQuotation quote, List<SupplierQuotationLine> lines) {
     BigDecimal materialAmount = lines.stream()
@@ -2361,13 +1999,6 @@ public class SupplierPortalService {
         item.getFileName(), item.getContentType(), item.getSizeBytes(), item.getSha256(), item.getCreatedAt());
   }
 
-  private PortalChangeRequestResponse changeView(SupplierChangeRequest item) {
-    return new PortalChangeRequestResponse(item.getId(), item.getChangeType(),
-        item.getProposedName(), item.getProposedCreditCode(), item.getProposedBankName(),
-        item.getProposedBankAccount(), item.getProposedSettlementTerms(), item.getReason(),
-        item.getStatus(), item.getRequestedByName(), item.getReviewedByName(),
-        item.getReviewComment(), item.getReviewedAt(), item.getCreatedAt());
-  }
 
   private static String normalizeCompanyName(String value) {
     if (value == null) return "";

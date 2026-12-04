@@ -58,6 +58,21 @@ public class StocktakeController {
     return ApiResponse.ok(stocktakeService.updateLine(stocktakeId, lineId, request));
   }
 
+  @PostMapping("/{id}/submit")
+  @PreAuthorize("hasAuthority('inventory:stocktake:manage')")
+  public ApiResponse<StocktakeResponse> submit(@PathVariable UUID id) {
+    return ApiResponse.ok(stocktakeService.submit(id));
+  }
+
+  @PostMapping("/{id}/review")
+  @PreAuthorize("hasAuthority('inventory:stocktake:manage')")
+  public ApiResponse<StocktakeResponse> review(
+      @PathVariable UUID id,
+      @Valid @RequestBody ReviewStocktakeRequest request
+  ) {
+    return ApiResponse.ok(stocktakeService.review(id, request));
+  }
+
   @PostMapping("/{id}/post")
   @PreAuthorize("hasAuthority('inventory:stocktake:manage')")
   public ApiResponse<StocktakeResponse> post(@PathVariable UUID id) {

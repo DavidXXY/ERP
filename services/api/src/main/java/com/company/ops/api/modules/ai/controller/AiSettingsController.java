@@ -3,6 +3,8 @@ package com.company.ops.api.modules.ai.controller;
 import com.company.ops.api.common.api.ApiResponse;
 import com.company.ops.api.modules.ai.dto.AiSettingsDtos.AiSettingsResponse;
 import com.company.ops.api.modules.ai.dto.AiSettingsDtos.AiSettingsTestRequest;
+import com.company.ops.api.modules.ai.dto.AiSettingsDtos.AiModelsRequest;
+import com.company.ops.api.modules.ai.dto.AiSettingsDtos.AiModelsResponse;
 import com.company.ops.api.modules.ai.dto.AiSettingsDtos.AiSettingsTestResponse;
 import com.company.ops.api.modules.ai.dto.AiSettingsDtos.UpdateAiSettingsRequest;
 import com.company.ops.api.modules.ai.service.AiSettingsService;
@@ -34,6 +36,12 @@ public class AiSettingsController {
   @PreAuthorize("hasAuthority('system:ai:manage')")
   public ApiResponse<AiSettingsResponse> update(@RequestBody UpdateAiSettingsRequest request) {
     return ApiResponse.ok(aiSettingsService.update(request));
+  }
+
+  @PostMapping("/models")
+  @PreAuthorize("hasAuthority('system:ai:manage')")
+  public ApiResponse<AiModelsResponse> models(@RequestBody AiModelsRequest request) {
+    return ApiResponse.ok(aiSettingsService.models(request));
   }
 
   @PostMapping("/test")

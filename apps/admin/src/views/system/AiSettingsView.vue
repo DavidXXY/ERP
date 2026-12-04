@@ -80,11 +80,27 @@
               </a-col>
               <a-col :xs="24" :md="14">
                 <a-form-item label="模型名称" required>
-                  <a-input
-                    v-model:value="form.model"
-                    placeholder="deepseek-chat"
-                    autocomplete="off"
-                  />
+                  <a-space-compact class="model-picker">
+                    <a-auto-complete
+                      v-model:value="form.model"
+                      :options="modelOptions"
+                      placeholder="输入或拉取后选择，如 deepseek-chat"
+                      :filter-option="filterModel"
+                      allow-clear
+                      class="model-input"
+                    />
+                    <a-button
+                      :loading="modelsLoading"
+                      :disabled="saving"
+                      @click="fetchModels()"
+                      >拉取模型</a-button
+                    >
+                  </a-space-compact>
+                  <div class="field-hint">
+                    填写 Base URL 和 API Key 后点「拉取模型」，会调用
+                    <code>/models</code>
+                    读取可用模型；测试连接成功后也会自动拉取。
+                  </div>
                 </a-form-item>
               </a-col>
               <a-col :xs="24" :md="10">
@@ -222,6 +238,7 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { message } from "ant-design-vue";
 import {
   getAiSettings,
+  listAiModels,
   testAiSettings,
   updateAiSettings,
   type AiSettings,
@@ -235,6 +252,11 @@ const testing = ref(false);
 const settings = ref<AiSettings | null>(null);
 const testResult = ref<AiSettingsTestResult | null>(null);
 const presetKey = ref<string | undefined>(undefined);
+const modelsLoading = ref(false);
+const modelNames = ref<string[]>([]);
+const modelOptions = computed(() =>
+  modelNames.value.map((value) => ({ value })),
+);
 
 const form = reactive({
   enabled: false,
@@ -298,6 +320,37 @@ function applyPreset(value?: string) {
   if (!preset) return;
   form.baseUrl = preset.baseUrl;
   form.model = preset.model;
+  modelNames.value = [];
+}
+
+function filterModel(input: string, option?: { value?: string }) {
+  const value = option?.value ?? "";
+  return value.toLowerCase().includes(input.toLowerCase());
+}
+
+async function fetchModels(silent = false) {
+  if (!form.baseUrl.trim()) {
+    if (!silent) message.warning("请先填写接口地址");
+    return;
+  }
+  modelsLoading.value = true;
+  try {
+    const data = await listAiModels({
+      baseUrl: form.baseUrl.trim(),
+      ...(form.apiKey.trim() ? { apiKey: form.apiKey.trim() } : {}),
+    });
+    modelNames.value = data.models;
+    if (!silent) {
+      message.success(`已获取 ${data.total} 个模型，可从下拉中选择`);
+    }
+    if (!form.model.trim() && data.models.length > 0) {
+      form.model = data.models[0];
+    }
+  } catch (error) {
+    if (!silent) message.error(errorText(error, "拉取模型失败"));
+  } finally {
+    modelsLoading.value = false;
+  }
 }
 
 function payload() {
@@ -326,6 +379,7 @@ async function load() {
     form.apiKey = "";
     form.clearApiKey = false;
     presetKey.value = undefined;
+    modelNames.value = [];
   } catch (error) {
     message.error(errorText(error, "加载 AI 配置失败"));
   } finally {
@@ -377,7 +431,7 @@ async function testConnection() {
     testResult.value = data;
     if (data.ok) {
       message.success("连接成功");
-      await load();
+      await fetchModels(true);
     } else {
       message.error("连接失败，请查看下方详情");
     }
@@ -394,6 +448,16 @@ onMounted(load);
 <style scoped>
 .full-input {
   width: 100%;
+}
+
+.model-picker {
+  display: flex;
+  width: 100%;
+}
+
+.model-input {
+  flex: 1;
+  min-width: 0;
 }
 
 .env-hint {

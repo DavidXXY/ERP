@@ -20,19 +20,28 @@
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'status'">
-            <a-tag :color="record.status === 'PAID' ? 'green' : 'blue'">
-              {{ record.status === "PAID" ? "已发放" : "已计提" }}
-            </a-tag>
+            <a-tag :color="statusColor(record.status)">{{
+              statusText(record.status)
+            }}</a-tag>
           </template>
           <template v-else-if="column.key === 'actions'">
-            <a-button
-              v-if="record.status !== 'PAID'"
-              size="small"
-              type="primary"
-              :loading="actingPeriod === record.period"
-              @click="pay(record)"
-              >发放</a-button
-            >
+            <a-space>
+              <a-button
+                v-if="record.status === 'CALCULATED'"
+                size="small"
+                :loading="actingPeriod === record.period"
+                @click="openReview(record)"
+                >复核</a-button
+              >
+              <a-button
+                v-if="record.status === 'APPROVED'"
+                size="small"
+                type="primary"
+                :loading="actingPeriod === record.period"
+                @click="pay(record)"
+                >发放</a-button
+              >
+            </a-space>
           </template>
         </template>
       </a-table>
@@ -55,6 +64,34 @@
         />
       </a-form>
     </a-modal>
+
+    <a-modal v-model:open="reviewOpen" title="薪酬复核">
+      <template #footer>
+        <a-space>
+          <a-button @click="reviewOpen = false">取消</a-button>
+          <a-button danger :loading="reviewing" @click="decide('REJECTED')"
+            >驳回</a-button
+          >
+          <a-button
+            type="primary"
+            :loading="reviewing"
+            @click="decide('APPROVED')"
+            >通过</a-button
+          >
+        </a-space>
+      </template>
+      <a-alert
+        type="info"
+        show-icon
+        message="复核人与计提人、发放人必须分离；通过后才能发放。"
+        style="margin-bottom: 12px"
+      />
+      <a-textarea
+        v-model:value="reviewComment"
+        :rows="3"
+        placeholder="复核意见"
+      />
+    </a-modal>
   </div>
 </template>
 
@@ -66,6 +103,7 @@ import {
   listPayrollRuns,
   runPayroll,
   payPayroll,
+  reviewPayroll,
   type PayrollRun,
 } from "@/api/extensions";
 import { errorText } from "@/utils/error";
@@ -76,6 +114,34 @@ const actingPeriod = ref("");
 const runs = ref<PayrollRun[]>([]);
 const runOpen = ref(false);
 const period = ref(new Date().toISOString().slice(0, 7));
+const reviewOpen = ref(false);
+const reviewing = ref(false);
+const reviewTarget = ref<PayrollRun>();
+const reviewDecision = ref<"APPROVED" | "REJECTED">("APPROVED");
+const reviewComment = ref("");
+
+function statusText(status: string) {
+  return (
+    {
+      CALCULATED: "待复核",
+      APPROVED: "已复核",
+      REJECTED: "已驳回",
+      PAID: "已发放",
+      CONFIRMED: "已确认",
+    }[status] || status
+  );
+}
+
+function statusColor(status: string) {
+  return (
+    {
+      CALCULATED: "blue",
+      APPROVED: "cyan",
+      REJECTED: "red",
+      PAID: "green",
+    }[status] || "default"
+  );
+}
 
 const columns = [
   { title: "单号", dataIndex: "code", width: 150 },
@@ -118,6 +184,38 @@ async function submitRun() {
     message.error(errorText(e, "计提失败"));
   } finally {
     submitting.value = false;
+  }
+}
+
+function openReview(run: PayrollRun) {
+  reviewTarget.value = run;
+  reviewDecision.value = "APPROVED";
+  reviewComment.value = "";
+  reviewOpen.value = true;
+}
+
+async function decide(decision: "APPROVED" | "REJECTED") {
+  reviewDecision.value = decision;
+  await submitReview();
+}
+
+async function submitReview() {
+  if (!reviewTarget.value) return;
+  reviewing.value = true;
+  try {
+    await reviewPayroll(reviewTarget.value.period, {
+      decision: reviewDecision.value,
+      comment: reviewComment.value.trim() || undefined,
+    });
+    message.success(
+      reviewDecision.value === "APPROVED" ? "复核通过" : "已驳回",
+    );
+    reviewOpen.value = false;
+    await loadData();
+  } catch (e) {
+    message.error(errorText(e, "复核失败"));
+  } finally {
+    reviewing.value = false;
   }
 }
 

@@ -8,6 +8,7 @@ import com.company.ops.api.modules.fixedasset.dto.FixedAssetDtos.CreateAssetRequ
 import com.company.ops.api.modules.fixedasset.dto.FixedAssetDtos.CreateCountRequest;
 import com.company.ops.api.modules.fixedasset.dto.FixedAssetDtos.CreateDisposalRequest;
 import com.company.ops.api.modules.fixedasset.dto.FixedAssetDtos.CreateTransferRequest;
+import com.company.ops.api.modules.fixedasset.dto.FixedAssetDtos.DecideDisposalRequest;
 import com.company.ops.api.modules.fixedasset.dto.FixedAssetDtos.DepreciationRunResponse;
 import com.company.ops.api.modules.fixedasset.dto.FixedAssetDtos.DisposalResponse;
 import com.company.ops.api.modules.fixedasset.dto.FixedAssetDtos.FixedAssetResponse;
@@ -101,6 +102,15 @@ public class FixedAssetController {
   public ApiResponse<PageResponse<DisposalResponse>> listDisposals(
       @PageableDefault(size = 100) Pageable pageable) {
     return ApiResponse.ok(PageResponse.from(fixedAssetService.listDisposals(pageable)));
+  }
+
+  @PostMapping("/disposals/{id}/decision")
+  @PreAuthorize("hasAuthority('fixedasset:manage')")
+  public ApiResponse<DisposalResponse> decideDisposal(
+      @PathVariable UUID id,
+      @Valid @RequestBody DecideDisposalRequest request
+  ) {
+    return ApiResponse.ok(fixedAssetService.decideDisposal(id, request));
   }
 
   @PostMapping("/counts")

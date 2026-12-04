@@ -205,6 +205,13 @@
                 >档案</a-button
               >
               <a-button
+                v-if="auth.can('procurement:supplier:create')"
+                type="link"
+                size="small"
+                @click="openMerge(record)"
+                >合并</a-button
+              >
+              <a-button
                 v-if="
                   record.admissionStatus === 'PENDING' &&
                   auth.can('procurement:supplier:admission')
@@ -1232,6 +1239,35 @@
         </a-table>
       </a-space>
     </a-modal>
+
+    <a-modal
+      v-model:open="mergeOpen"
+      title="合并重复供应商"
+      width="520px"
+      :confirm-loading="saving"
+      @ok="handleMerge"
+    >
+      <a-alert
+        type="warning"
+        show-icon
+        message="合并后，源供应商的采购订单、发票、应付、合同等单据将转移到目标供应商，源供应商被删除，且不可撤销。"
+        style="margin-bottom: 12px"
+      />
+      <a-form layout="vertical">
+        <a-form-item label="源供应商">
+          <a-input :value="mergeSource?.name" disabled />
+        </a-form-item>
+        <a-form-item label="合并到" required>
+          <a-select
+            v-model:value="mergeTargetId"
+            show-search
+            option-filter-prop="label"
+            placeholder="选择保留的供应商"
+            :options="mergeTargetOptions"
+          />
+        </a-form-item>
+      </a-form>
+    </a-modal>
   </div>
 </template>
 
@@ -1246,6 +1282,7 @@ import TagsOutlined from "@ant-design/icons-vue/TagsOutlined";
 import UploadOutlined from "@ant-design/icons-vue/UploadOutlined";
 import {
   listSuppliers,
+  mergeSupplier,
   listPurchaseOrders,
   createSupplier,
   reviewSupplierAdmission,
@@ -1285,6 +1322,42 @@ const router = useRouter();
 const loading = ref(false);
 const exporting = ref(false);
 const saving = ref(false);
+const mergeOpen = ref(false);
+const mergeSource = ref<Supplier>();
+const mergeTargetId = ref<string>();
+const mergeTargetOptions = computed(() =>
+  suppliers.value
+    .filter((item) => item.id !== mergeSource.value?.id)
+    .map((item) => ({ label: `${item.name}（${item.code}）`, value: item.id })),
+);
+function openMerge(record: Supplier) {
+  mergeSource.value = record;
+  mergeTargetId.value = undefined;
+  mergeOpen.value = true;
+}
+
+async function handleMerge() {
+  if (!mergeSource.value || !mergeTargetId.value) {
+    message.warning("请选择要合并到的目标供应商");
+    return;
+  }
+  saving.value = true;
+  try {
+    const result = await mergeSupplier(
+      mergeSource.value.id,
+      mergeTargetId.value,
+    );
+    const moved = result.tables.reduce((sum, item) => sum + item.rows, 0);
+    message.success(`合并完成，迁移 ${moved} 行业务数据`);
+    mergeOpen.value = false;
+    await loadData();
+  } catch (e) {
+    message.error((e as Error).message);
+  } finally {
+    saving.value = false;
+  }
+}
+
 const reviewing = ref(false);
 const documentsLoading = ref(false);
 const ordersLoading = ref(false);

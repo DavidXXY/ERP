@@ -1106,3 +1106,16 @@ export function renewContract(id: string) {
     url: `/crm/contracts/${id}/renew`,
   });
 }
+
+export type CustomerMergeResult = {
+  sourceId: string;
+  targetId: string;
+  tables: { table: string; rows: number }[];
+};
+
+export function mergeCustomer(sourceId: string, targetId: string) {
+  return request<CustomerMergeResult>({
+    method: "POST",
+    url: `/crm/customers/${sourceId}/merge-into/${targetId}`,
+  });
+}

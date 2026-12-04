@@ -6,12 +6,18 @@ import com.company.ops.api.modules.ai.config.AiRuntimeConfig;
 import com.company.ops.api.modules.ai.domain.AiSetting;
 import com.company.ops.api.modules.ai.dto.AiSettingsDtos.AiSettingsResponse;
 import com.company.ops.api.modules.ai.dto.AiSettingsDtos.AiSettingsTestRequest;
+import com.company.ops.api.modules.ai.dto.AiSettingsDtos.AiModelsRequest;
+import com.company.ops.api.modules.ai.dto.AiSettingsDtos.AiModelsResponse;
 import com.company.ops.api.modules.ai.dto.AiSettingsDtos.AiSettingsTestResponse;
 import com.company.ops.api.modules.ai.dto.AiSettingsDtos.UpdateAiSettingsRequest;
 import com.company.ops.api.modules.ai.repository.AiSettingRepository;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.net.URI;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.MediaType;
@@ -112,6 +118,79 @@ public class AiSettingsService {
     }
     AiSetting saved = repository.save(entity);
     return toResponse(saved, fromDatabase(saved));
+  }
+
+  /** Lists the provider's models; credentials fall back to the saved row or environment. */
+  public AiModelsResponse models(AiModelsRequest request) {
+    AiSetting stored = repository.findFirstByOrderByCreatedAtAsc().orElse(null);
+    String baseUrl = normalizeBaseUrl(firstNonBlank(
+        request == null ? null : request.baseUrl(),
+        stored == null ? null : stored.getBaseUrl(),
+        properties.getBaseUrl()));
+    String apiKey = firstNonBlank(
+        request == null ? null : request.apiKey(),
+        stored == null ? null : stored.getApiKey(),
+        properties.getApiKey());
+    requireText(baseUrl, "请先填写 AI 接口地址");
+    requireText(apiKey, "请先填写 API Key");
+
+    JsonNode body;
+    try {
+      SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+      Duration timeout = Duration.ofSeconds(30);
+      factory.setConnectTimeout(timeout);
+      factory.setReadTimeout(timeout);
+      RestClient client = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
+      body = client.get()
+          .uri("/models")
+          .header("Authorization", "Bearer " + apiKey)
+          .retrieve()
+          .body(JsonNode.class);
+    } catch (RestClientResponseException exception) {
+      throw new BusinessException(
+          "拉取模型失败：HTTP " + exception.getStatusCode().value() + "：" + safeBody(exception));
+    } catch (RuntimeException exception) {
+      throw new BusinessException("拉取模型失败：" + safeMessage(exception));
+    }
+    return parseModels(body);
+  }
+
+  private AiModelsResponse parseModels(JsonNode body) {
+    List<String> ids = new ArrayList<>();
+    if (body != null) {
+      JsonNode array = body.path("data");
+      if (!array.isArray()) {
+        array = body.path("models");
+      }
+      if (array.isArray()) {
+        for (JsonNode node : array) {
+          String id = node.isTextual() ? node.asText() : node.path("id").asText(null);
+          if (id != null && !id.isBlank()) {
+            ids.add(id.trim());
+          }
+        }
+      }
+    }
+    List<String> distinct = new ArrayList<>(new LinkedHashSet<>(ids));
+    distinct.sort(Comparator
+        .comparingInt((String id) -> chatLike(id) ? 0 : 1)
+        .thenComparing(String.CASE_INSENSITIVE_ORDER));
+    if (distinct.isEmpty()) {
+      throw new BusinessException("接口没有返回可用模型，请确认地址是否为 OpenAI 兼容的 /v1");
+    }
+    return new AiModelsResponse(distinct, distinct.size());
+  }
+
+  private boolean chatLike(String id) {
+    String value = id.toLowerCase();
+    return value.contains("chat")
+        || value.contains("gpt")
+        || value.contains("deepseek")
+        || value.contains("qwen")
+        || value.contains("glm")
+        || value.contains("claude")
+        || value.contains("reasoner")
+        || value.contains("instruct");
   }
 
   /** Tests the values currently in the form; a blank key means "use the stored/environment key". */

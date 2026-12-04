@@ -152,7 +152,7 @@ export function createSalesReturn(payload: CreateSalesReturnPayload) {
 // ============================================================
 // 库存盘点 (stocktake)
 // ============================================================
-export type StocktakeStatus = "DRAFT" | "POSTED";
+export type StocktakeStatus = "DRAFT" | "COUNTED" | "REVIEWED" | "POSTED";
 
 export type StocktakeLine = {
   id: string;
@@ -172,6 +172,13 @@ export type Stocktake = {
   status: StocktakeStatus;
   lines: StocktakeLine[];
   remark?: string;
+  countedBy?: string;
+  countedAt?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  reviewComment?: string;
+  differenceValue?: number;
+  requiresReview?: boolean;
 };
 
 export type CreateStocktakePayload = {
@@ -205,6 +212,24 @@ export function updateStocktakeLine(
     data: { actualQty },
   });
 }
+export function submitStocktake(id: string) {
+  return request<Stocktake>({
+    method: "POST",
+    url: `/inventory/stocktakes/${id}/submit`,
+  });
+}
+
+export function reviewStocktake(
+  id: string,
+  payload: { decision: "APPROVED" | "REJECTED"; comment?: string },
+) {
+  return request<Stocktake>({
+    method: "POST",
+    url: `/inventory/stocktakes/${id}/review`,
+    data: payload,
+  });
+}
+
 export function postStocktake(id: string) {
   return request<Stocktake>({
     method: "POST",
@@ -465,6 +490,40 @@ export function getCustomerCredit(id: string) {
     url: `/crm/customers/${id}/credit`,
   });
 }
+export type CreditLimitRequest = {
+  id: string;
+  customerId: string;
+  oldCreditLimit: number | null;
+  newCreditLimit: number;
+  oldBlocked: boolean;
+  newBlocked: boolean;
+  reason?: string;
+  status: string;
+  applicant?: string;
+  approvedBy?: string;
+  approvedAt?: string;
+  approvalComment?: string;
+  createdAt: string;
+};
+
+export function listCreditLimitRequests() {
+  return requestAllPages<CreditLimitRequest>({
+    method: "GET",
+    url: "/crm/credit-requests",
+  });
+}
+
+export function decideCreditLimitRequest(
+  id: string,
+  payload: { decision: "APPROVED" | "REJECTED"; comment?: string },
+) {
+  return request<CreditLimitRequest>({
+    method: "POST",
+    url: `/crm/credit-requests/${id}/decision`,
+    data: payload,
+  });
+}
+
 export function setCustomerCredit(
   id: string,
   payload: { creditLimit: number; creditBlocked: boolean },
@@ -546,6 +605,42 @@ export function transferFixedAsset(payload: {
     data: payload,
   });
 }
+export type FixedAssetDisposal = {
+  id: string;
+  code: string;
+  assetId: string;
+  disposalDate: string;
+  method?: string;
+  proceeds: number;
+  netBookValue: number;
+  gainLoss: number;
+  remark?: string;
+  createdAt: string;
+  status: string;
+  applicant?: string;
+  approvedBy?: string;
+  approvedAt?: string;
+  approvalComment?: string;
+};
+
+export function listFixedAssetDisposals() {
+  return requestAllPages<FixedAssetDisposal>({
+    method: "GET",
+    url: "/fixedassets/disposals",
+  });
+}
+
+export function decideFixedAssetDisposal(
+  id: string,
+  payload: { decision: "APPROVED" | "REJECTED"; comment?: string },
+) {
+  return request<FixedAssetDisposal>({
+    method: "POST",
+    url: `/fixedassets/disposals/${id}/decision`,
+    data: payload,
+  });
+}
+
 export function disposeFixedAsset(payload: {
   assetId: string;
   disposalDate: string;
@@ -573,7 +668,22 @@ export type PayrollRun = {
   totalTax: number;
   totalNet: number;
   status: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  reviewComment?: string;
+  paidAt?: string;
 };
+
+export function reviewPayroll(
+  period: string,
+  payload: { decision: "APPROVED" | "REJECTED"; comment?: string },
+) {
+  return request<PayrollRun>({
+    method: "POST",
+    url: `/payroll/runs/${period}/review`,
+    data: payload,
+  });
+}
 
 export function listPayrollRuns() {
   return requestAllPages<PayrollRun>({ method: "GET", url: "/payroll/runs" });

@@ -70,6 +70,7 @@ public class ProcurementControlService {
   private final LedgerService ledgerService;
   private final DataScopeService dataScopeService;
   private final SupplierPortalNotifier portalNotifier;
+  private final PurchaseAccrualService purchaseAccrualService;
 
   public ProcurementControlService(
       ProcurementInquiryRepository inquiries,
@@ -95,7 +96,8 @@ public class ProcurementControlService {
       ProcurementArrivalService arrivals,
       LedgerService ledgerService,
       DataScopeService dataScopeService,
-      SupplierPortalNotifier portalNotifier
+      SupplierPortalNotifier portalNotifier,
+      PurchaseAccrualService purchaseAccrualService
   ) {
     this.inquiries = inquiries;
     this.inquiryRequests = inquiryRequests;
@@ -121,6 +123,7 @@ public class ProcurementControlService {
     this.ledgerService = ledgerService;
     this.dataScopeService = dataScopeService;
     this.portalNotifier = portalNotifier;
+    this.purchaseAccrualService = purchaseAccrualService;
   }
 
   @Transactional(readOnly = true)
@@ -874,6 +877,7 @@ public class ProcurementControlService {
               new PostingLine("22210101", "应交增值税-进项税额", taxAmount, BigDecimal.ZERO, saved.getInvoiceNo()),
               new PostingLine("2202", "应付账款", BigDecimal.ZERO, saved.getAmount(), saved.getCode())
           ));
+      purchaseAccrualService.reverseForInvoice(saved);
     }
     portalNotifier.notify(saved.getSupplierId(), "INVOICE",
         "发票审核" + ("APPROVED".equals(decision) ? "通过" : "驳回"),

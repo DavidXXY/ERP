@@ -38,6 +38,14 @@ public class FixedAssetDisposal extends BaseEntity {
   @Column(length = 500)
   private String remark;
 
+  @Column(nullable = false, length = 24)
+  private String status = "PENDING_APPROVAL";
+
+  @Column(length = 80) private String applicant;
+  @Column(name = "approved_by", length = 80) private String approvedBy;
+  @Column(name = "approved_at") private java.time.OffsetDateTime approvedAt;
+  @Column(name = "approval_comment", length = 500) private String approvalComment;
+
   public String getCode() { return code; }
   public void setCode(String code) { this.code = code; }
 
@@ -61,4 +69,14 @@ public class FixedAssetDisposal extends BaseEntity {
 
   public String getRemark() { return remark; }
   public void setRemark(String remark) { this.remark = remark; }
+  public String getStatus() { return status; }
+  public void setStatus(String value) { status = value; }
+  public String getApplicant() { return applicant; }
+  public void setApplicant(String value) { applicant = value; }
+  public String getApprovedBy() { return approvedBy; }
+  public void setApprovedBy(String value) { approvedBy = value; }
+  public java.time.OffsetDateTime getApprovedAt() { return approvedAt; }
+  public void setApprovedAt(java.time.OffsetDateTime value) { approvedAt = value; }
+  public String getApprovalComment() { return approvalComment; }
+  public void setApprovalComment(String value) { approvalComment = value; }
 }

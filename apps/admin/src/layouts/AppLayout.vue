@@ -120,6 +120,11 @@
             key="/procurement/payables"
             >采购应付</a-menu-item
           >
+          <a-menu-item
+            v-if="auth.can('procurement:payable:view')"
+            key="/procurement/accruals"
+            >采购暂估</a-menu-item
+          >
           <a-menu-item key="/procurement/suppliers">供应商</a-menu-item>
           <a-menu-item key="/procurement/analytics">采购分析</a-menu-item>
           <a-menu-item key="/procurement/p2p">P2P流程</a-menu-item>
@@ -137,6 +142,7 @@
           <template #icon><InboxOutlined /></template>
           <template #title>库存管理</template>
           <a-menu-item key="/inventory/parts">库存台账</a-menu-item>
+          <a-menu-item key="/inventory/warehouses">仓库与库位</a-menu-item>
           <a-menu-item key="/inventory/issues">领料管理</a-menu-item>
           <a-menu-item key="/inventory/movements">库存移动</a-menu-item>
           <a-menu-item key="/inventory/analytics">库存分析</a-menu-item>
@@ -293,6 +299,11 @@
             "
             key="/finance/operations"
             >财务运营</a-menu-item
+          >
+          <a-menu-item
+            v-if="auth.can('finance:operations:view')"
+            key="/finance/budgets"
+            >预算控制</a-menu-item
           >
           <a-menu-item
             v-if="auth.can('finance:advance:manage')"

@@ -37,6 +37,7 @@ class StocktakeLedgerTest {
   @Mock private StockMovementRepository movementRepository;
   @Mock private CodeGenerator codeGenerator;
   @Mock private LedgerService ledgerService;
+  @Mock private WarehouseService warehouseService;
   @InjectMocks private StocktakeService service;
 
   @Test

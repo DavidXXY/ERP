@@ -1,6 +1,7 @@
 package com.company.ops.api.modules.ai.dto;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
 public final class AiSettingsDtos {
 
@@ -39,4 +40,8 @@ public final class AiSettingsDtos {
 
   public record AiSettingsTestResponse(
       boolean ok, long latencyMs, String model, String message) {}
+
+  public record AiModelsRequest(String baseUrl, String apiKey) {}
+
+  public record AiModelsResponse(List<String> models, int total) {}
 }

@@ -17,4 +17,14 @@ public final class CreditDtos {
       @NotNull @DecimalMin("0") BigDecimal creditLimit,
       boolean creditBlocked
   ) {}
+
+  public record DecideCreditLimitRequest(
+      @jakarta.validation.constraints.NotBlank String decision,
+      @jakarta.validation.constraints.Size(max = 500) String comment) {}
+
+  public record CreditLimitRequestResponse(
+      UUID id, UUID customerId, BigDecimal oldCreditLimit, BigDecimal newCreditLimit,
+      boolean oldBlocked, boolean newBlocked, String reason, String status, String applicant,
+      String approvedBy, java.time.OffsetDateTime approvedAt, String approvalComment,
+      java.time.OffsetDateTime createdAt) {}
 }

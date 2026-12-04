@@ -185,6 +185,15 @@
                   @click.stop="openEdit(record.id)"
                   ><template #icon><EditOutlined /></template
                 ></a-button>
+                <a-button
+                  v-if="auth.can('crm:customer:update')"
+                  type="text"
+                  size="small"
+                  title="合并到其他客户"
+                  aria-label="合并客户"
+                  @click.stop="openMerge(record)"
+                  ><template #icon><MergeCellsOutlined /></template
+                ></a-button>
                 <a-popconfirm
                   v-if="auth.can('crm:customer:delete')"
                   title="确实删除此客户？这将同时删除所有关联数据（商机、合同、报价、跟进等）"
@@ -955,6 +964,35 @@
         </a-form-item>
       </a-form>
     </a-modal>
+
+    <a-modal
+      v-model:open="mergeOpen"
+      title="合并重复客户"
+      width="520px"
+      :confirm-loading="saving"
+      @ok="handleMerge"
+    >
+      <a-alert
+        type="warning"
+        show-icon
+        message="合并后，源客户的全部业务单据（合同、应收、订单、项目、工单等）将转移到目标客户，源客户被删除，且不可撤销。"
+        style="margin-bottom: 12px"
+      />
+      <a-form layout="vertical">
+        <a-form-item label="源客户">
+          <a-input :value="mergeSource?.name" disabled />
+        </a-form-item>
+        <a-form-item label="合并到" required>
+          <a-select
+            v-model:value="mergeTargetId"
+            show-search
+            option-filter-prop="label"
+            placeholder="选择保留的客户"
+            :options="mergeTargetOptions"
+          />
+        </a-form-item>
+      </a-form>
+    </a-modal>
   </div>
 </template>
 
@@ -963,6 +1001,7 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { message } from "ant-design-vue";
 import { useRoute, useRouter } from "vue-router";
 import DeleteOutlined from "@ant-design/icons-vue/DeleteOutlined";
+import MergeCellsOutlined from "@ant-design/icons-vue/MergeCellsOutlined";
 import EditOutlined from "@ant-design/icons-vue/EditOutlined";
 import EyeOutlined from "@ant-design/icons-vue/EyeOutlined";
 import PlusOutlined from "@ant-design/icons-vue/PlusOutlined";
@@ -976,6 +1015,7 @@ import {
   getCustomer,
   listCustomers,
   deleteCustomer,
+  mergeCustomer,
   transferCustomerOwner,
   updateCustomer,
   type CustomerDetail,
@@ -986,6 +1026,7 @@ import {
 } from "@/api/crm";
 import { listUserOptionsApi, type UserResponse } from "@/api/system";
 import { useAuthStore } from "@/stores/auth";
+import { errorText } from "@/utils/error";
 import { loadOwnerDepartmentMap, ownerDepartment } from "./crm-department";
 import { downloadCsv, customerRowToCsv } from "./crm-export";
 import {
@@ -1045,6 +1086,14 @@ const saving = ref(false);
 const detailOpen = ref(false);
 const formOpen = ref(false);
 const transferOpen = ref(false);
+const mergeOpen = ref(false);
+const mergeSource = ref<CustomerSummary>();
+const mergeTargetId = ref<string>();
+const mergeTargetOptions = computed(() =>
+  customers.value
+    .filter((item) => item.id !== mergeSource.value?.id)
+    .map((item) => ({ label: `${item.name}（${item.code}）`, value: item.id })),
+);
 const transferOwnerName = ref("");
 const editingCustomerId = ref("");
 const editing = ref(false);
@@ -1256,6 +1305,34 @@ function customerRow(record: CustomerSummary) {
 }
 function customerInitial(name: string) {
   return name.trim().slice(0, 1) || "客";
+}
+
+function openMerge(record: CustomerSummary) {
+  mergeSource.value = record;
+  mergeTargetId.value = undefined;
+  mergeOpen.value = true;
+}
+
+async function handleMerge() {
+  if (!mergeSource.value || !mergeTargetId.value) {
+    message.warning("请选择要合并到的目标客户");
+    return;
+  }
+  saving.value = true;
+  try {
+    const result = await mergeCustomer(
+      mergeSource.value.id,
+      mergeTargetId.value,
+    );
+    const moved = result.tables.reduce((sum, item) => sum + item.rows, 0);
+    message.success(`合并完成，迁移 ${moved} 行业务数据`);
+    mergeOpen.value = false;
+    await loadCustomers();
+  } catch (e) {
+    message.error(errorText(e, "合并失败"));
+  } finally {
+    saving.value = false;
+  }
 }
 
 function openTransferOwner() {

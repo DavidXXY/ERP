@@ -20,9 +20,14 @@
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'status'">
-            <a-tag :color="record.status === 'POSTED' ? 'green' : 'orange'">
-              {{ record.status === "POSTED" ? "已过账" : "草稿" }}
+            <a-tag :color="statusColor(record.status)">
+              {{ statusText(record.status) }}
             </a-tag>
+            <a-tag
+              v-if="record.requiresReview && record.status === 'COUNTED'"
+              color="red"
+              >需复盘</a-tag
+            >
           </template>
           <template v-else-if="column.key === 'difference'">
             {{ totalDifference(record).toFixed(2) }}
@@ -30,6 +35,20 @@
           <template v-else-if="column.key === 'actions'">
             <a-space>
               <a-button size="small" @click="openDetail(record)">明细</a-button>
+              <a-button
+                v-if="record.status === 'DRAFT'"
+                size="small"
+                :loading="actingId === record.id"
+                @click="submit(record)"
+                >提交复盘</a-button
+              >
+              <a-button
+                v-if="record.status === 'COUNTED'"
+                size="small"
+                :loading="actingId === record.id"
+                @click="openReview(record)"
+                >复盘审批</a-button
+              >
               <a-button
                 v-if="record.status !== 'POSTED'"
                 size="small"
@@ -125,6 +144,34 @@
         </template>
       </a-table>
     </a-drawer>
+
+    <a-modal
+      v-model:open="reviewOpen"
+      title="盘点复盘审批"
+      :confirm-loading="reviewing"
+      ok-text="通过"
+      cancel-text="驳回"
+      @ok="decideReview('APPROVED')"
+      @cancel="decideReview('REJECTED')"
+    >
+      <a-descriptions :column="1" size="small" bordered>
+        <a-descriptions-item label="盘点单">{{
+          reviewTarget?.code
+        }}</a-descriptions-item>
+        <a-descriptions-item label="差异金额（元）">{{
+          Number(reviewTarget?.differenceValue || 0).toFixed(2)
+        }}</a-descriptions-item>
+        <a-descriptions-item label="盘点人">{{
+          reviewTarget?.countedBy || "-"
+        }}</a-descriptions-item>
+      </a-descriptions>
+      <a-textarea
+        v-model:value="reviewComment"
+        :rows="3"
+        placeholder="审批意见（驳回时必填）"
+        style="margin-top: 12px"
+      />
+    </a-modal>
   </div>
 </template>
 
@@ -138,6 +185,8 @@ import {
   createStocktake,
   updateStocktakeLine,
   postStocktake,
+  submitStocktake,
+  reviewStocktake,
   type Stocktake,
   type StocktakeLine,
 } from "@/api/extensions";
@@ -151,6 +200,10 @@ const parts = ref<InventoryPart[]>([]);
 const createOpen = ref(false);
 const detailOpen = ref(false);
 const detail = ref<Stocktake | null>(null);
+const reviewOpen = ref(false);
+const reviewing = ref(false);
+const reviewComment = ref("");
+const reviewTarget = ref<Stocktake | null>(null);
 
 const createForm = reactive({
   countDate: new Date().toISOString().slice(0, 10),
@@ -179,6 +232,28 @@ const lineColumns = [
   { title: "实盘数", key: "actualQty", width: 130 },
   { title: "差异", key: "difference", width: 100 },
 ];
+
+function statusText(status: string) {
+  return (
+    {
+      DRAFT: "草稿",
+      COUNTED: "待复盘",
+      REVIEWED: "已复盘",
+      POSTED: "已过账",
+    }[status] || status
+  );
+}
+
+function statusColor(status: string) {
+  return (
+    {
+      DRAFT: "orange",
+      COUNTED: "blue",
+      REVIEWED: "cyan",
+      POSTED: "green",
+    }[status] || "default"
+  );
+}
 
 function totalDifference(stocktake: Stocktake) {
   return (stocktake.lines || []).reduce(
@@ -255,6 +330,49 @@ async function onActualChange(line: StocktakeLine) {
     if (idx >= 0) stocktakes.value[idx] = updated;
   } catch (e) {
     message.error(errorText(e, "保存失败"));
+  }
+}
+
+async function submit(record: Stocktake) {
+  actingId.value = record.id;
+  try {
+    const updated = await submitStocktake(record.id);
+    message.success(
+      updated.requiresReview ? "已提交复盘，差异超阈值需审批" : "已提交复盘",
+    );
+    await loadData();
+    if (detail.value?.id === updated.id) detail.value = updated;
+  } catch (e) {
+    message.error(errorText(e, "提交失败"));
+  } finally {
+    actingId.value = "";
+  }
+}
+
+function openReview(record: Stocktake) {
+  reviewTarget.value = record;
+  reviewComment.value = "";
+  reviewOpen.value = true;
+}
+
+async function decideReview(decision: "APPROVED" | "REJECTED") {
+  if (!reviewTarget.value) return;
+  if (decision === "REJECTED" && !reviewComment.value.trim()) {
+    return message.warning("驳回时请填写审批意见");
+  }
+  reviewing.value = true;
+  try {
+    await reviewStocktake(reviewTarget.value.id, {
+      decision,
+      comment: reviewComment.value.trim() || undefined,
+    });
+    message.success(decision === "APPROVED" ? "已通过复盘" : "已驳回");
+    reviewOpen.value = false;
+    await loadData();
+  } catch (e) {
+    message.error(errorText(e, "审批失败"));
+  } finally {
+    reviewing.value = false;
   }
 }
 

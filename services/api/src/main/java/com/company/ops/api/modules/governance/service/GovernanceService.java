@@ -388,6 +388,44 @@ public class GovernanceService {
   }
 
   @Transactional
+  public BankAutoMatchResponse autoMatch(LocalDate from, LocalDate to) {
+    List<BankStatementLine> lines = bankLines.findByTransactionDateBetween(from, to);
+    int confirmed = 0;
+    int ambiguous = 0;
+    for (BankStatementLine line : lines) {
+      if (line.getReconciliationStatus() == ReconciliationStatus.MATCHED) continue;
+      boolean suggested = line.getReconciliationStatus() == ReconciliationStatus.SUGGESTED
+          && line.getMatchedBizType() != null && line.getMatchedBizId() != null;
+      if (!suggested && !suggestMatch(line)) {
+        ambiguous++;
+        continue;
+      }
+      if (confirmSuggestion(line)) confirmed++; else ambiguous++;
+    }
+    return new BankAutoMatchResponse(confirmed, ambiguous, lines.size());
+  }
+
+  private boolean confirmSuggestion(BankStatementLine line) {
+    try {
+      validateBankMatch(line, line.getMatchedBizType(), line.getMatchedBizId());
+    } catch (BusinessException ex) {
+      return false;
+    }
+    if (bankLines.existsByMatchedBizTypeAndMatchedBizIdAndReconciliationStatus(
+        line.getMatchedBizType(), line.getMatchedBizId(), ReconciliationStatus.MATCHED)) {
+      return false;
+    }
+    line.setReconciliationStatus(ReconciliationStatus.MATCHED);
+    line.setMatchedAt(OffsetDateTime.now());
+    line.setMatchedBy("系统自动匹配");
+    line.setMatchNote("自动勾对");
+    BankStatementLine saved = bankLines.save(line);
+    logAction("BANK_LINE", saved.getId(), saved.getBankReference(), "AUTO_RECONCILE",
+        ReconciliationStatus.SUGGESTED.name(), ReconciliationStatus.MATCHED.name(), "自动勾对");
+    return true;
+  }
+
+  @Transactional
   public BankLineResponse unreconcile(UUID id, String reason) {
     BankStatementLine line = requireBankLine(id);
     if (line.getReconciliationStatus() != ReconciliationStatus.MATCHED) throw new BusinessException("该流水尚未完成匹配");

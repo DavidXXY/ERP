@@ -29,6 +29,7 @@ import com.company.ops.api.modules.inventory.repository.InventoryPartRepository;
 import com.company.ops.api.modules.inventory.repository.InventoryReturnLineRepository;
 import com.company.ops.api.modules.inventory.repository.InventoryReturnOrderRepository;
 import com.company.ops.api.modules.inventory.repository.StockMovementRepository;
+import com.company.ops.api.modules.inventory.service.WarehouseService;
 import com.company.ops.api.modules.project.domain.Project;
 import com.company.ops.api.modules.system.security.UserPrincipal;
 import com.company.ops.api.modules.project.domain.ProjectApprovalStatus;
@@ -66,6 +67,7 @@ public class InventoryService {
   private final ProjectRepository projectRepository;
   private final ProjectCostLedgerService costLedger;
   private final DeleteGovernanceService deleteGovernanceService;
+  private final WarehouseService warehouseService;
 
   public InventoryService(InventoryPartRepository partRepository,
       StockMovementRepository movementRepository,
@@ -76,7 +78,8 @@ public class InventoryService {
       ProjectRepository projectRepository,
       ProjectCostLedgerService costLedger,
       CodeGenerator codeGenerator,
-      DeleteGovernanceService deleteGovernanceService) {
+      DeleteGovernanceService deleteGovernanceService,
+      WarehouseService warehouseService) {
     this.codeGenerator = codeGenerator;
     this.partRepository = partRepository;
     this.movementRepository = movementRepository;
@@ -87,6 +90,7 @@ public class InventoryService {
     this.projectRepository = projectRepository;
     this.costLedger = costLedger;
     this.deleteGovernanceService = deleteGovernanceService;
+    this.warehouseService = warehouseService;
   }
 
   @Transactional(readOnly = true)
@@ -187,6 +191,7 @@ public class InventoryService {
     }
     saveMovement(partId, request.movementType(), request.quantity(), unitCost,
         request.sourceNo(), request.remark());
+    warehouseService.adjust(null, partId, toDelta(request.movementType(), request.quantity()));
     part.setStockQty(nextQty);
     return toPartResponse(partRepository.save(part));
   }
@@ -229,6 +234,7 @@ public class InventoryService {
     order.setReceiverName(request.receiverName());
     order.setPurpose(request.purpose());
     order.setStatus(InventoryIssueStatus.POSTED);
+    order.setWarehouseId(warehouseService.defaultWarehouse().getId());
     InventoryIssueOrder savedOrder = issueRepository.save(order);
 
     BigDecimal total = BigDecimal.ZERO;
@@ -247,6 +253,7 @@ public class InventoryService {
       line.setUnitCost(amount(part.getUnitCost()));
       line.setAmount(lineAmount);
       part.setStockQty(part.getStockQty().subtract(item.quantity()));
+      warehouseService.adjust(null, part.getId(), item.quantity().negate());
       saveMovement(part.getId(), StockMovementType.OUTBOUND, item.quantity(), line.getUnitCost(),
           issueCode, "项目领料 " + project.getCode() + " · " + request.purpose());
       return line;
@@ -346,6 +353,7 @@ public class InventoryService {
       line.setAmount(lineAmount);
       issueLine.setReturnedQty(issueLine.getReturnedQty().add(item.quantity()));
       part.setStockQty(part.getStockQty().add(item.quantity()));
+      warehouseService.adjust(null, part.getId(), item.quantity());
       saveMovement(part.getId(), StockMovementType.RETURN, item.quantity(), line.getUnitCost(),
           returnCode, "项目退料 " + project.getCode() + " · 原领料单 " + issue.getCode()
               + " · " + request.reason().trim());
@@ -536,8 +544,8 @@ public class InventoryService {
 
   private BigDecimal toDelta(StockMovementType movementType, BigDecimal quantity) {
     return switch (movementType) {
-      case INBOUND, RETURN, ADJUSTMENT -> quantity;
-      case OUTBOUND, SCRAP -> quantity.negate();
+      case INBOUND, RETURN, ADJUSTMENT, TRANSFER_IN -> quantity;
+      case OUTBOUND, SCRAP, TRANSFER_OUT -> quantity.negate();
     };
   }
 

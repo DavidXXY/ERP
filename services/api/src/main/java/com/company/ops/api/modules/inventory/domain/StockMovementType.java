@@ -5,5 +5,7 @@ public enum StockMovementType {
   OUTBOUND,
   RETURN,
   SCRAP,
-  ADJUSTMENT
+  ADJUSTMENT,
+  TRANSFER_IN,
+  TRANSFER_OUT
 }

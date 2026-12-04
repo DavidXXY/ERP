@@ -12,6 +12,8 @@ public interface GoodsReceiptRepository extends JpaRepository<GoodsReceipt, UUID
   long countByOrderId(UUID orderId);
 
   List<GoodsReceipt> findAllByOrderByReceivedDateDesc();
+  List<GoodsReceipt> findByInspectionStatusInAndReceivedDateBetween(
+      Collection<String> inspectionStatuses, java.time.LocalDate from, java.time.LocalDate to);
   List<GoodsReceipt> findByOrderId(UUID orderId);
   List<GoodsReceipt> findByOrderIdIn(Collection<UUID> orderIds);
   java.util.Optional<GoodsReceipt> findByClientRequestId(String clientRequestId);

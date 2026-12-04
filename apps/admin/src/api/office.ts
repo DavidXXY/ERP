@@ -81,6 +81,8 @@ export type ExpenseLine = {
   invoiceFileName?: string;
   invoiceContentType?: string;
   invoiceSizeBytes?: number;
+  taxRate?: number;
+  taxAmount?: number;
 };
 export type Expense = {
   id: string;

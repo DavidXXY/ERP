@@ -13,6 +13,7 @@ import com.company.ops.api.modules.payroll.domain.PayrollSalaryItem;
 import com.company.ops.api.modules.payroll.dto.PayrollDtos.ConfigRequest;
 import com.company.ops.api.modules.payroll.dto.PayrollDtos.ConfigResponse;
 import com.company.ops.api.modules.payroll.dto.PayrollDtos.PayrollRunResponse;
+import com.company.ops.api.modules.payroll.dto.PayrollDtos.ReviewPayrollRequest;
 import com.company.ops.api.modules.payroll.dto.PayrollDtos.RunLineResponse;
 import com.company.ops.api.modules.payroll.dto.PayrollDtos.SalaryItemRequest;
 import com.company.ops.api.modules.payroll.dto.PayrollDtos.SalaryItemResponse;
@@ -122,7 +123,7 @@ public class PayrollService {
     run.setCode(codeGenerator.generate("PAYROLL_RUN"));
     run.setPeriod(normalized);
     run.setRunDate(yearMonth.atEndOfMonth());
-    run.setStatus("CONFIRMED");
+    run.setStatus("CALCULATED");
     run.setCreatedBy(currentUsername());
 
     List<PayrollRunLine> lines = new ArrayList<>();
@@ -194,6 +195,30 @@ public class PayrollService {
     return toRunResponse(run, lines);
   }
 
+  @Transactional
+  public PayrollRunResponse review(String period, ReviewPayrollRequest request) {
+    String normalized = parsePeriod(period).toString();
+    PayrollRun run = runRepository.findByPeriod(normalized)
+        .orElseThrow(() -> new BusinessException("工资核算不存在：" + normalized));
+    if (!"CALCULATED".equals(run.getStatus())) {
+      throw new BusinessException("只有待复核的工资核算可以复核");
+    }
+    String decision = request.decision() == null ? "" : request.decision().trim().toUpperCase();
+    if (!"APPROVED".equals(decision) && !"REJECTED".equals(decision)) {
+      throw new BusinessException("复核决定必须为 APPROVED 或 REJECTED");
+    }
+    String reviewer = currentUsername();
+    if (reviewer.equals(run.getCreatedBy())) {
+      throw new BusinessException("工资核算人与复核人必须分离");
+    }
+    run.setReviewedBy(reviewer);
+    run.setReviewedAt(java.time.OffsetDateTime.now());
+    run.setReviewComment(request.comment());
+    run.setStatus("APPROVED".equals(decision) ? "APPROVED" : "REJECTED");
+    run.setUpdatedBy(reviewer);
+    return toRunResponse(runRepository.save(run), runLineRepository.findByRunIdOrderByCreatedAtAsc(run.getId()));
+  }
+
   // ==================== 发放 ====================
 
   @Transactional
@@ -201,8 +226,12 @@ public class PayrollService {
     String normalized = parsePeriod(period).toString();
     PayrollRun run = runRepository.findByPeriod(normalized)
         .orElseThrow(() -> new BusinessException("工资核算不存在：" + normalized));
-    if (!"CONFIRMED".equals(run.getStatus())) {
-      throw new BusinessException("只有已确认的工资核算可以发放");
+    if (!"APPROVED".equals(run.getStatus())) {
+      throw new BusinessException("只有复核通过的工资核算可以发放");
+    }
+    String payer = currentUsername();
+    if (payer.equals(run.getReviewedBy())) {
+      throw new BusinessException("复核人与发放人必须分离");
     }
     List<PayrollRunLine> lines = runLineRepository.findByRunIdOrderByCreatedAtAsc(run.getId());
     BigDecimal deductions = lines.stream().map(PayrollRunLine::getDeductions)
@@ -213,7 +242,8 @@ public class PayrollService {
     }
 
     run.setStatus("PAID");
-    run.setUpdatedBy(currentUsername());
+    run.setPaidAt(java.time.OffsetDateTime.now());
+    run.setUpdatedBy(payer);
     PayrollRun saved = runRepository.save(run);
 
     ledgerService.post("PAYROLL_PAYMENT", saved.getCode(), saved.getRunDate(),
@@ -391,7 +421,8 @@ public class PayrollService {
   private PayrollRunResponse toRunResponse(PayrollRun run, List<PayrollRunLine> lines) {
     return new PayrollRunResponse(run.getId(), run.getCode(), run.getPeriod(), run.getRunDate(),
         run.getTotalGross(), run.getTotalSocial(), run.getTotalTax(), run.getTotalNet(),
-        run.getStatus(), lines.stream().map(this::toLineResponse).toList(), run.getCreatedAt());
+        run.getStatus(), lines.stream().map(this::toLineResponse).toList(), run.getCreatedAt(),
+        run.getReviewedBy(), run.getReviewedAt(), run.getReviewComment(), run.getPaidAt());
   }
 
   private ConfigResponse toConfigResponse(PayrollConfig config) {

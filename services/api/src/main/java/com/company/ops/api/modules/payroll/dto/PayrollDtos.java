@@ -35,6 +35,10 @@ public final class PayrollDtos {
 
   public record RunPayrollRequest(@NotBlank @Size(max = 7) String period) {}
 
+  public record ReviewPayrollRequest(
+      @NotBlank String decision,
+      @Size(max = 500) String comment) {}
+
   public record ConfigRequest(
       @NotBlank @Size(max = 64) String configKey,
       @NotNull @DecimalMin("0") BigDecimal configValue,
@@ -68,7 +72,11 @@ public final class PayrollDtos {
       BigDecimal totalNet,
       String status,
       List<RunLineResponse> lines,
-      OffsetDateTime createdAt
+      OffsetDateTime createdAt,
+      String reviewedBy,
+      OffsetDateTime reviewedAt,
+      String reviewComment,
+      OffsetDateTime paidAt
   ) {}
 
   public record SocialTaxLedgerResponse(

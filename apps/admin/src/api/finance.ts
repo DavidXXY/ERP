@@ -599,3 +599,58 @@ export function listPaymentRecords() {
     200,
   );
 }
+
+export type FinanceBudget = {
+  id: string;
+  fiscalYear: number;
+  scopeType: "COMPANY" | "PROJECT";
+  scopeId?: string;
+  accountCode: string;
+  amount: number;
+  usedAmount: number;
+  availableAmount: number;
+};
+
+export type BudgetCheckResult = {
+  controlled: boolean;
+  amount: number;
+  usedAmount: number;
+  availableAmount: number;
+  date?: string;
+};
+
+export function listFinanceBudgets(fiscalYear?: number) {
+  return request<FinanceBudget[]>({
+    method: "GET",
+    url: "/finance/budgets",
+    params: fiscalYear ? { fiscalYear } : undefined,
+  });
+}
+
+export function saveFinanceBudget(payload: {
+  fiscalYear: number;
+  scopeType: "COMPANY" | "PROJECT";
+  scopeId?: string;
+  accountCode: string;
+  amount: number;
+}) {
+  return request<FinanceBudget>({
+    method: "POST",
+    url: "/finance/budgets",
+    data: payload,
+  });
+}
+
+export function checkFinanceBudget(params: {
+  scopeType: string;
+  scopeId?: string;
+  accountCode: string;
+  amount: number;
+  date?: string;
+}) {
+  return request<BudgetCheckResult>({
+    method: "GET",
+    url: "/finance/budgets/check",
+    params,
+  });
+}

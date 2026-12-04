@@ -9,11 +9,17 @@ import com.company.ops.api.common.exception.BusinessException;
 import com.company.ops.api.modules.ai.config.AiProperties;
 import com.company.ops.api.modules.ai.config.AiRuntimeConfig;
 import com.company.ops.api.modules.ai.domain.AiSetting;
+import com.company.ops.api.modules.ai.dto.AiSettingsDtos.AiModelsRequest;
+import com.company.ops.api.modules.ai.dto.AiSettingsDtos.AiModelsResponse;
 import com.company.ops.api.modules.ai.dto.AiSettingsDtos.AiSettingsResponse;
 import com.company.ops.api.modules.ai.dto.AiSettingsDtos.AiSettingsTestRequest;
 import com.company.ops.api.modules.ai.dto.AiSettingsDtos.UpdateAiSettingsRequest;
 import com.company.ops.api.modules.ai.repository.AiSettingRepository;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -63,6 +69,34 @@ class AiSettingsServiceTest {
     assertThat(config.source()).isEqualTo("DATABASE");
     assertThat(config.isConfigured()).isFalse();
     assertThat(config.model()).isEqualTo("qwen-plus");
+  }
+
+  @Test
+  void listsProviderModelsWithSavedFallback() throws Exception {
+    AtomicReference<String> authorization = new AtomicReference<>();
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext("/v1/models", exchange -> {
+      authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
+      byte[] body = "{\"data\":[{\"id\":\"embedding-1\"},{\"id\":\"deepseek-chat\"},{\"id\":\"deepseek-reasoner\"}]}"
+          .getBytes(StandardCharsets.UTF_8);
+      exchange.getResponseHeaders().add("Content-Type", "application/json");
+      exchange.sendResponseHeaders(200, body.length);
+      exchange.getResponseBody().write(body);
+      exchange.close();
+    });
+    server.start();
+    try {
+      when(repository.findFirstByOrderByCreatedAtAsc()).thenReturn(Optional.empty());
+      AiModelsResponse response = service.models(new AiModelsRequest(
+          "http://127.0.0.1:" + server.getAddress().getPort() + "/v1", "sk-test"));
+
+      assertThat(authorization.get()).isEqualTo("Bearer sk-test");
+      assertThat(response.total()).isEqualTo(3);
+      assertThat(response.models())
+          .containsExactly("deepseek-chat", "deepseek-reasoner", "embedding-1");
+    } finally {
+      server.stop(0);
+    }
   }
 
   @Test

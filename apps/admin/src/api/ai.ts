@@ -116,6 +116,18 @@ export const updateAiSettings = (payload: UpdateAiSettingsPayload) =>
     data: payload,
   });
 
+export type AiModelList = {
+  models: string[];
+  total: number;
+};
+
+export const listAiModels = (payload: { baseUrl: string; apiKey?: string }) =>
+  request<AiModelList>({
+    method: "POST",
+    url: "/ai/settings/models",
+    data: payload,
+  });
+
 export const testAiSettings = (payload: AiSettingsTestPayload) =>
   request<AiSettingsTestResult>({
     method: "POST",

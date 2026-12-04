@@ -7,6 +7,7 @@ import {
   getAiSettings,
   getAiStatus,
   listAiKnowledge,
+  listAiModels,
   testAiSettings,
   updateAiSettings,
 } from "./ai";
@@ -75,6 +76,17 @@ describe("ai api", () => {
       method: "PUT",
       url: "/ai/settings",
       data: payload,
+    });
+
+    spy.mockResolvedValueOnce(ok({ models: ["deepseek-chat"], total: 1 }));
+    await listAiModels({
+      baseUrl: "https://api.deepseek.com/v1",
+      apiKey: "sk-test",
+    });
+    expect(spy).toHaveBeenLastCalledWith({
+      method: "POST",
+      url: "/ai/settings/models",
+      data: { baseUrl: "https://api.deepseek.com/v1", apiKey: "sk-test" },
     });
 
     spy.mockResolvedValueOnce(ok({ ok: true, latencyMs: 12 }));

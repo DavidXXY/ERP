@@ -34,9 +34,11 @@ public class ReminderScheduler {
   public ReminderScheduler(EquipmentAssetRepository equipment,EmployeeCertificateRepository certificates,ServiceContractRepository contracts,ReceivableRepository receivables,InventoryPartRepository parts,SystemNotificationRepository notifications,OfficeService officeService,ProjectRepository projects){this.equipment=equipment;this.certificates=certificates;this.contracts=contracts;this.receivables=receivables;this.parts=parts;this.notifications=notifications;this.officeService=officeService;this.projects=projects;}
   @Scheduled(cron="${ops.sla.cron:0 */10 * * * *}") @Transactional
   @SchedulerLock(name = "approvalSlaScan", lockAtLeastFor = "PT30S", lockAtMostFor = "PT5M")
-  public int scanApprovalSla(){ return officeService.scanApprovalSla(); }
+  public void scanApprovalSla(){ officeService.scanApprovalSla(); }
   @Scheduled(cron="${ops.reminders.cron:0 15 1 * * *}") @Transactional
   @SchedulerLock(name = "officeReminderRefresh", lockAtLeastFor = "PT1M", lockAtMostFor = "PT30M")
+  public void refreshScheduled(){ refresh(); }
+  @Transactional
   public int refresh(){LocalDate today=LocalDate.now();int count=0;
     Set<String> existing=new HashSet<>(notifications.findAllDedupKeys());
     for(var item:equipment.findByStatusNotAndNextMaintenanceDateLessThanEqualOrderByNextMaintenanceDateAsc(EquipmentStatus.RETIRED,today.plusDays(7)))count+=create(existing,"EQUIPMENT_DUE:"+item.getId()+":"+item.getNextMaintenanceDate(),"EQUIPMENT","设备服务到期",item.getCode()+" · "+item.getName()+" · "+item.getNextMaintenanceDate(),"EQUIPMENT",item.getId());

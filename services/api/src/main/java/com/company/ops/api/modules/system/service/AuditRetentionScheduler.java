@@ -32,6 +32,8 @@ public class AuditRetentionScheduler {
 
   @Scheduled(cron = "${ops.audit.cleanup-cron:0 45 2 * * *}")
   @SchedulerLock(name = "auditLogRetention", lockAtLeastFor = "PT1M", lockAtMostFor = "PT30M")
+  public void deleteExpiredScheduled() { deleteExpired(); }
+
   public int deleteExpired() {
     OffsetDateTime cutoff = OffsetDateTime.now().minusDays(retentionDays);
     int deleted = 0;

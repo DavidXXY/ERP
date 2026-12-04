@@ -1,7 +1,6 @@
 package com.company.ops.api.modules.ai.controller;
 
 import com.company.ops.api.common.api.ApiResponse;
-import com.company.ops.api.modules.ai.config.AiProperties;
 import com.company.ops.api.modules.ai.dto.AiDtos.AiStatusResponse;
 import com.company.ops.api.modules.ai.dto.AiDtos.KnowledgeAskRequest;
 import com.company.ops.api.modules.ai.dto.AiDtos.KnowledgeAskResponse;
@@ -16,6 +15,7 @@ import com.company.ops.api.modules.ai.dto.AiDtos.QuoteAttachmentExtractResponse;
 import com.company.ops.api.modules.ai.dto.AiDtos.QuoteExtractRequest;
 import com.company.ops.api.modules.ai.dto.AiDtos.QuoteExtractResponse;
 import com.company.ops.api.modules.ai.service.AiKnowledgeService;
+import com.company.ops.api.modules.ai.service.AiSettingsService;
 import com.company.ops.api.modules.ai.service.PurchaseDraftService;
 import com.company.ops.api.modules.ai.service.QualificationExtractionService;
 import com.company.ops.api.modules.ai.service.QuoteAttachmentExtractionService;
@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/ai")
 public class AiController {
 
-  private final AiProperties properties;
+  private final AiSettingsService aiSettingsService;
   private final QualificationExtractionService qualificationExtractionService;
   private final QuoteExtractionService quoteExtractionService;
   private final QuoteAttachmentExtractionService quoteAttachmentExtractionService;
@@ -39,13 +39,13 @@ public class AiController {
   private final PurchaseDraftService purchaseDraftService;
 
   public AiController(
-      AiProperties properties,
+      AiSettingsService aiSettingsService,
       QualificationExtractionService qualificationExtractionService,
       QuoteExtractionService quoteExtractionService,
       QuoteAttachmentExtractionService quoteAttachmentExtractionService,
       AiKnowledgeService aiKnowledgeService,
       PurchaseDraftService purchaseDraftService) {
-    this.properties = properties;
+    this.aiSettingsService = aiSettingsService;
     this.qualificationExtractionService = qualificationExtractionService;
     this.quoteExtractionService = quoteExtractionService;
     this.quoteAttachmentExtractionService = quoteAttachmentExtractionService;
@@ -56,8 +56,9 @@ public class AiController {
   @GetMapping("/status")
   @PreAuthorize("isAuthenticated()")
   public ApiResponse<AiStatusResponse> status() {
+    var config = aiSettingsService.resolve();
     return ApiResponse.ok(
-        new AiStatusResponse(properties.isEnabled(), properties.isConfigured(), properties.getModel()));
+        new AiStatusResponse(config.enabled(), config.isConfigured(), config.model()));
   }
 
   @PostMapping("/qualifications/extract")

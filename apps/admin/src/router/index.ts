@@ -758,6 +758,12 @@ const rootRoutes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "system/ai-settings",
+    name: "system-ai-settings",
+    component: () => import("@/views/system/AiSettingsView.vue"),
+    meta: { title: "AI 模型配置", permission: "system:ai:manage" },
+  },
+  {
     path: "system/deleted-records",
     name: "system-deleted-records",
     component: () => import("@/views/system/DeletedRecordsView.vue"),

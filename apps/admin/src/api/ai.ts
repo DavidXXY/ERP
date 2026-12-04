@@ -65,3 +65,60 @@ export const draftPurchaseRequest = (text: string) =>
     url: "/ai/purchase-requests/draft",
     data: { text },
   });
+
+export type AiSettings = {
+  enabled: boolean;
+  configured: boolean;
+  source: "DATABASE" | "ENV" | "NONE";
+  baseUrl: string | null;
+  model: string | null;
+  apiKeyConfigured: boolean;
+  apiKeyMasked: string | null;
+  timeoutSeconds: number;
+  envConfigured: boolean;
+  lastTestAt: string | null;
+  lastTestOk: boolean | null;
+  lastTestMessage: string | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+export type UpdateAiSettingsPayload = {
+  enabled: boolean;
+  baseUrl: string;
+  model: string;
+  apiKey?: string;
+  timeoutSeconds: number;
+  clearApiKey?: boolean;
+};
+
+export type AiSettingsTestPayload = {
+  enabled: boolean;
+  baseUrl: string;
+  model: string;
+  apiKey?: string;
+  timeoutSeconds: number;
+};
+
+export type AiSettingsTestResult = {
+  ok: boolean;
+  latencyMs: number;
+  model: string;
+  message: string;
+};
+
+export const getAiSettings = () => request<AiSettings>({ url: "/ai/settings" });
+
+export const updateAiSettings = (payload: UpdateAiSettingsPayload) =>
+  request<AiSettings>({
+    method: "PUT",
+    url: "/ai/settings",
+    data: payload,
+  });
+
+export const testAiSettings = (payload: AiSettingsTestPayload) =>
+  request<AiSettingsTestResult>({
+    method: "POST",
+    url: "/ai/settings/test",
+    data: payload,
+  });

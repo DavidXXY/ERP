@@ -1,7 +1,7 @@
 package com.company.ops.api.modules.ai.service;
 
 import com.company.ops.api.common.exception.BusinessException;
-import com.company.ops.api.modules.ai.config.AiProperties;
+import com.company.ops.api.modules.ai.config.AiRuntimeConfig;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
@@ -22,33 +22,33 @@ public class AiClient {
 
   public record AiResult(String content, String model) {}
 
-  private final AiProperties properties;
+  private final AiSettingsService settingsService;
   private final ObjectMapper objectMapper;
-  private final RestClient restClient;
 
-  public AiClient(AiProperties properties, ObjectMapper objectMapper) {
-    this.properties = properties;
+  public AiClient(AiSettingsService settingsService, ObjectMapper objectMapper) {
+    this.settingsService = settingsService;
     this.objectMapper = objectMapper;
-    SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-    Duration timeout = Duration.ofSeconds(Math.max(5, properties.getTimeoutSeconds()));
-    factory.setConnectTimeout(timeout);
-    factory.setReadTimeout(timeout);
-    this.restClient = RestClient.builder()
-        .baseUrl(properties.getBaseUrl())
-        .requestFactory(factory)
-        .build();
   }
 
   public boolean isAvailable() {
-    return properties.isConfigured();
+    return settingsService.resolve().isConfigured();
   }
 
   public AiResult chatJson(String systemPrompt, String userPrompt) {
-    if (!properties.isConfigured()) {
-      throw new BusinessException("AI 未启用：请配置 AI_ENABLED、AI_BASE_URL、AI_API_KEY 和 AI_MODEL");
+    AiRuntimeConfig config = settingsService.resolve();
+    if (!config.isConfigured()) {
+      throw new BusinessException("AI 未启用：请在系统设置 → AI 模型配置中启用，或配置 AI_ENABLED、AI_BASE_URL、AI_API_KEY 和 AI_MODEL");
     }
+    SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+    Duration timeout = Duration.ofSeconds(Math.max(5, config.timeoutSeconds()));
+    factory.setConnectTimeout(timeout);
+    factory.setReadTimeout(timeout);
+    RestClient restClient = RestClient.builder()
+        .baseUrl(config.baseUrl())
+        .requestFactory(factory)
+        .build();
     Map<String, Object> body = Map.of(
-        "model", properties.getModel(),
+        "model", config.model(),
         "temperature", 0.1,
         "response_format", Map.of("type", "json_object"),
         "messages", List.of(
@@ -57,7 +57,7 @@ public class AiClient {
     try {
       JsonNode response = restClient.post()
           .uri("/chat/completions")
-          .header("Authorization", "Bearer " + properties.getApiKey())
+          .header("Authorization", "Bearer " + config.apiKey())
           .contentType(MediaType.APPLICATION_JSON)
           .body(body)
           .retrieve()
@@ -67,7 +67,7 @@ public class AiClient {
       if (content == null || content.isBlank()) {
         throw new BusinessException("AI 返回为空");
       }
-      return new AiResult(content, properties.getModel());
+      return new AiResult(content, config.model());
     } catch (RestClientException ex) {
       throw new BusinessException("AI 调用失败：" + ex.getMessage());
     }

@@ -25,6 +25,9 @@ import com.company.ops.api.modules.office.domain.SystemNotification;
 import com.company.ops.api.modules.office.domain.DocumentFile;
 import com.company.ops.api.modules.office.dto.OfficeDtos.DocumentResponse;
 import com.company.ops.api.modules.office.repository.SystemNotificationRepository;
+import com.company.ops.api.modules.office.service.ApprovalLedgerService;
+import com.company.ops.api.modules.office.domain.ApprovalStatus;
+import com.company.ops.api.modules.office.domain.ApprovalType;
 import com.company.ops.api.modules.office.service.OfficeDocumentService;
 import com.company.ops.api.modules.project.domain.Project;
 import com.company.ops.api.modules.project.domain.ProjectApprovalStatus;
@@ -131,6 +134,7 @@ public class ProjectService {
   private final SystemUserRepository userRepository;
   private final SystemNotificationRepository notificationRepository;
   private final ProjectNotificationService projectNotificationService;
+  private final ApprovalLedgerService approvalLedgerService;
   private final CodeGenerator codeGenerator;
   private final OfficeDocumentService documentService;
   @PersistenceContext
@@ -158,6 +162,7 @@ public class ProjectService {
       SystemUserRepository userRepository,
       SystemNotificationRepository notificationRepository,
       ProjectNotificationService projectNotificationService,
+      ApprovalLedgerService approvalLedgerService,
       CodeGenerator codeGenerator
   ) {
     this.projectRepository = projectRepository;
@@ -181,6 +186,7 @@ public class ProjectService {
     this.userRepository = userRepository;
     this.notificationRepository = notificationRepository;
     this.projectNotificationService = projectNotificationService;
+    this.approvalLedgerService = approvalLedgerService;
     this.codeGenerator = codeGenerator;
   }
 
@@ -745,6 +751,7 @@ public class ProjectService {
     project.setProgress(0);
     project.setWarrantyEndDate(request.warrantyEndDate());
     Project saved = projectRepository.save(project);
+    submitApprovalLedger(saved);
 
     List<ProjectBudgetItem> items = budgetItems.stream().map(item -> {
       ProjectBudgetItem entity = new ProjectBudgetItem();
@@ -921,6 +928,7 @@ public class ProjectService {
     project.setApproverUserId(null);
     project.setApprovedAt(null);
     projectRepository.save(project);
+    submitApprovalLedger(project);
 
     budgetRepository.deleteByProjectId(project.getId());
     budgetRepository.saveAll(request.budgetItems().stream().map(item -> {
@@ -982,8 +990,18 @@ public class ProjectService {
     project.setApproverName(principal == null ? "system" : principal.displayName());
     project.setApprovedAt(request.decision() == ProjectApprovalStatus.APPROVED ? OffsetDateTime.now() : null);
     Project saved = projectRepository.save(project);
+    approvalLedgerService.complete("PROJECT", saved.getId(),
+        request.decision() == ProjectApprovalStatus.APPROVED ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED,
+        saved.getApproverName(), request.comment());
     notifyApprovalDecision(saved, request.decision(), request.comment());
     return toDetail(saved);
+  }
+
+  private void submitApprovalLedger(Project project) {
+    UserPrincipal principal = dataScopeService.currentPrincipal();
+    approvalLedgerService.submit("PROJECT", project.getId(), ApprovalType.PROJECT, project.getCode(),
+        project.getName(), project.getCode(), project.getContractAmount(),
+        principal == null ? project.getManagerName() : principal.displayName(), "项目立项审批");
   }
 
   private void notifyApprovalDecision(Project project, ProjectApprovalStatus decision, String comment) {

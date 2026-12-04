@@ -1,0 +1,1 @@
+-- H2: 列由 Hibernate ddl-auto 增加

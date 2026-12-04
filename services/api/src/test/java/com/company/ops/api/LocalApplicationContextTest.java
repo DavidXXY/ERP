@@ -101,7 +101,7 @@ class LocalApplicationContextTest {
         "select max(cast(version as integer)) from flyway_schema_history where success = true",
         Integer.class
     );
-assertThat(version).isEqualTo(164);
+assertThat(version).isEqualTo(165);
     assertThat(jdbc.queryForObject(
         "select count(*) from information_schema.tables where lower(table_name) = 'procurement_supplier_categories'",
         Integer.class)).isEqualTo(1);

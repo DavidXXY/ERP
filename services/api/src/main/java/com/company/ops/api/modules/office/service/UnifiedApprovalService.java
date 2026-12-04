@@ -7,6 +7,7 @@ import com.company.ops.api.modules.crm.repository.ContractChangeRequestRepositor
 import com.company.ops.api.modules.crm.repository.QuotePlanRepository;
 import com.company.ops.api.modules.office.domain.ApprovalRequest;
 import com.company.ops.api.modules.office.domain.ApprovalStatus;
+import com.company.ops.api.modules.office.domain.ApprovalType;
 import com.company.ops.api.modules.office.dto.UnifiedApprovalDtos.UnifiedApprovalItem;
 import com.company.ops.api.modules.office.repository.ApprovalRequestRepository;
 import com.company.ops.api.modules.office.service.approval.ApprovalStatusNormalizer;
@@ -14,12 +15,15 @@ import com.company.ops.api.modules.project.domain.Project;
 import com.company.ops.api.modules.project.domain.ProjectApprovalStatus;
 import com.company.ops.api.modules.project.repository.ProjectRepository;
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * 统一待办只读 oa_approval_requests 一张表。项目/报价/合同变更的旧记录在首次读取时幂等补录到台账，
+ * 之后所有来源都走同一张表，不再在内存里做四路 union。
+ */
 @Service
 public class UnifiedApprovalService {
 
@@ -29,42 +33,65 @@ public class UnifiedApprovalService {
   private final ProjectRepository projectRepository;
   private final QuotePlanRepository quotePlanRepository;
   private final ContractChangeRequestRepository contractChangeRepository;
+  private final ApprovalLedgerService ledgerService;
 
   public UnifiedApprovalService(ApprovalRequestRepository approvalRepository,
       ProjectRepository projectRepository, QuotePlanRepository quotePlanRepository,
-      ContractChangeRequestRepository contractChangeRepository) {
+      ContractChangeRequestRepository contractChangeRepository, ApprovalLedgerService ledgerService) {
     this.approvalRepository = approvalRepository;
     this.projectRepository = projectRepository;
     this.quotePlanRepository = quotePlanRepository;
     this.contractChangeRepository = contractChangeRepository;
+    this.ledgerService = ledgerService;
   }
 
-  @Transactional(readOnly = true)
+  @Transactional
   public List<UnifiedApprovalItem> listPending() {
-    List<UnifiedApprovalItem> items = new ArrayList<>();
-    for (ApprovalRequest approval : approvalRepository.findByStatusOrderByCreatedAtDesc(ApprovalStatus.PENDING)) {
-      items.add(new UnifiedApprovalItem("OA", approval.getId(), approval.getCode(), approval.getTitle(),
-          approval.getApprovalType() == null ? null : approval.getApprovalType().name(),
-          approval.getAmount(), approval.getApplicantName(), approval.getCreatedAt(),
-          ApprovalStatusNormalizer.canonical(approval.getStatus().name()), "/office/approvals/" + approval.getId()));
-    }
+    syncLegacyPending();
+    List<UnifiedApprovalItem> items = approvalRepository
+        .findByStatusOrderByCreatedAtDesc(ApprovalStatus.PENDING).stream()
+        .map(this::toItem)
+        .sorted(Comparator.comparing(UnifiedApprovalItem::submittedAt,
+            Comparator.nullsLast(Comparator.reverseOrder())))
+        .toList();
+    return items.size() > MAX_ITEMS ? items.subList(0, MAX_ITEMS) : items;
+  }
+
+  private void syncLegacyPending() {
     for (Project project : projectRepository.findByApprovalStatus(ProjectApprovalStatus.PENDING)) {
-      items.add(new UnifiedApprovalItem("PROJECT", project.getId(), project.getCode(), project.getName(),
-          "PROJECT", project.getContractAmount(), project.getManagerName(), project.getCreatedAt(),
-          ApprovalStatusNormalizer.canonical(project.getApprovalStatus().name()), "/projects/" + project.getId()));
+      ledgerService.submit("PROJECT", project.getId(), ApprovalType.PROJECT, project.getCode(),
+          project.getName(), project.getCode(), project.getContractAmount(), project.getManagerName(),
+          "项目立项审批");
     }
     for (QuotePlan quote : quotePlanRepository.findByStatusOrderByUpdatedAtDesc(QuoteStatus.PENDING_APPROVAL)) {
-      items.add(new UnifiedApprovalItem("QUOTE", quote.getId(), quote.getCode(), "报价审批 " + quote.getCode(),
-          "QUOTE", quote.getAmount(), quote.getCreatedBy(), quote.getUpdatedAt(),
-          ApprovalStatusNormalizer.canonical(quote.getStatus().name()), "/crm/quotes/" + quote.getId()));
+      ledgerService.submit("QUOTE", quote.getId(), ApprovalType.QUOTE, quote.getCode(),
+          "报价审批 " + quote.getCode(), quote.getCode(), quote.getAmount(), quote.getCreatedBy(),
+          "报价审批");
     }
     for (ContractChangeRequest change : contractChangeRepository.findByStatusOrderByRequestedAtDesc("PENDING")) {
-      items.add(new UnifiedApprovalItem("CONTRACT_CHANGE", change.getId(), change.getContractId().toString(),
-          "合同变更审批", "CONTRACT_CHANGE", BigDecimal.ZERO, change.getRequestedBy(),
-          change.getRequestedAt(), ApprovalStatusNormalizer.canonical(change.getStatus()), "/crm/contracts/" + change.getContractId()));
+      ledgerService.submit("CONTRACT_CHANGE", change.getId(), ApprovalType.CONTRACT_CHANGE,
+          "CHG-" + change.getId(), "合同变更审批", change.getContractId().toString(),
+          BigDecimal.ZERO, change.getRequestedBy(), change.getReason());
     }
-    items.sort(Comparator.comparing(UnifiedApprovalItem::submittedAt,
-        Comparator.nullsLast(Comparator.reverseOrder())));
-    return items.size() > MAX_ITEMS ? items.subList(0, MAX_ITEMS) : items;
+  }
+
+  private UnifiedApprovalItem toItem(ApprovalRequest approval) {
+    String sourceType = approval.getSourceType();
+    if (sourceType == null) {
+      ApprovalType type = approval.getApprovalType();
+      sourceType = type == ApprovalType.PROJECT || type == ApprovalType.QUOTE
+          || type == ApprovalType.CONTRACT_CHANGE ? type.name() : "OA";
+    }
+    String detailPath = switch (sourceType) {
+      case "PROJECT" -> "/projects/" + approval.getSourceId();
+      case "QUOTE" -> "/crm/quotes/" + approval.getSourceId();
+      case "CONTRACT_CHANGE" -> "/crm/contracts/" + approval.getSourceNo();
+      default -> "/office/approvals/" + approval.getId();
+    };
+    return new UnifiedApprovalItem(sourceType, approval.getId(), approval.getCode(), approval.getTitle(),
+        approval.getApprovalType() == null ? null : approval.getApprovalType().name(), approval.getAmount(),
+        approval.getApplicantName(), approval.getCreatedAt(),
+        ApprovalStatusNormalizer.canonical(approval.getStatus() == null ? null : approval.getStatus().name()),
+        detailPath);
   }
 }

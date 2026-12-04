@@ -396,6 +396,35 @@
         </div>
         <GlobalSearch />
         <a-space class="app-header-actions">
+          <a-dropdown :trigger="['click']" placement="bottomRight">
+            <a-button type="text" aria-label="切换主题" title="切换主题">
+              <template #icon><BgColorsOutlined /></template>
+            </a-button>
+            <template #overlay>
+              <a-menu
+                class="theme-menu"
+                :selected-keys="[currentTheme.id]"
+                @click="handleThemeChange"
+              >
+                <a-menu-item
+                  v-for="theme in themePacks"
+                  :key="theme.id"
+                  class="theme-menu-item"
+                >
+                  <span
+                    class="theme-swatch"
+                    :style="{ background: theme.primary }"
+                  />
+                  <span class="theme-name">{{ theme.name }}</span>
+                  <span class="theme-note">{{ theme.note }}</span>
+                  <CheckOutlined
+                    v-if="theme.id === currentTheme.id"
+                    class="theme-check"
+                  />
+                </a-menu-item>
+              </a-menu>
+            </template>
+          </a-dropdown>
           <a-tooltip v-if="canAccessNotifications" title="消息中心">
             <a-badge :count="unreadCount" :overflow-count="99">
               <a-button
@@ -462,6 +491,8 @@ import CalendarOutlined from "@ant-design/icons-vue/CalendarOutlined";
 import ApartmentOutlined from "@ant-design/icons-vue/ApartmentOutlined";
 import AuditOutlined from "@ant-design/icons-vue/AuditOutlined";
 import BellOutlined from "@ant-design/icons-vue/BellOutlined";
+import BgColorsOutlined from "@ant-design/icons-vue/BgColorsOutlined";
+import CheckOutlined from "@ant-design/icons-vue/CheckOutlined";
 import FileDoneOutlined from "@ant-design/icons-vue/FileDoneOutlined";
 import InboxOutlined from "@ant-design/icons-vue/InboxOutlined";
 import MenuFoldOutlined from "@ant-design/icons-vue/MenuFoldOutlined";
@@ -480,9 +511,18 @@ import { getUnreadNotificationCount } from "@/api/office";
 import { useAppStore } from "@/stores/app";
 import { request } from "@/api/http";
 import { useAuthStore } from "@/stores/auth";
+import { applyTheme, currentTheme, themePacks } from "@/theme";
+import { message } from "ant-design-vue";
 
 const app = useAppStore();
 const auth = useAuthStore();
+
+function handleThemeChange(info: { key: string | number }) {
+  const id = String(info.key);
+  applyTheme(id);
+  const theme = themePacks.find((item) => item.id === id);
+  if (theme) message.success(`已切换为「${theme.name}」`);
+}
 const unreadCount = ref(0);
 let notificationCountInitialized = false;
 let notificationTimer: ReturnType<typeof setInterval> | undefined;

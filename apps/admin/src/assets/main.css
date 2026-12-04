@@ -18,6 +18,23 @@
   --brass: #b9822e;
   --brass-soft: #f3e7cd;
   --danger: #b04437;
+  --success: #2e7d55;
+  --warning: #b27a1f;
+  --primary-soft: #eaf2ef;
+  --primary-rgb: 23, 104, 92;
+  --ink-rgb: 15, 31, 29;
+  --accent-rgb: 185, 130, 46;
+  --table-head: #f3f5f3;
+  --table-hover: #f6f9f7;
+  --panel: #f6f8f6;
+  --sider-bg: #0f1f1d;
+  --sider-top: #112522;
+  --sider-bottom: #0c1917;
+  --sider-active: #173b34;
+  --sider-hover: #142b27;
+  --sider-text: #f4efe3;
+  --sider-fg: 233, 240, 237;
+  --sider-accent: #e5c98e;
 
   color: var(--text);
   background: var(--paper);
@@ -109,7 +126,7 @@ body {
 #app .ant-table-wrapper .ant-table-thead > tr > th {
   padding: 9px 12px;
   border-bottom: 1px solid var(--line);
-  background: #f3f5f3;
+  background: var(--table-head);
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
@@ -121,7 +138,7 @@ body {
 }
 
 #app .ant-table-wrapper .ant-table-tbody > tr > td {
-  border-bottom: 1px solid #edf0ee;
+  border-bottom: 1px solid var(--line-soft);
 }
 
 #app .ant-table-wrapper .ant-table-tbody > tr:last-child > td {
@@ -129,7 +146,7 @@ body {
 }
 
 #app .ant-table-wrapper .ant-table-tbody > tr.ant-table-row:hover > td {
-  background: #f6f9f7;
+  background: var(--table-hover);
 }
 
 #app .ant-table-wrapper .ant-table-row {
@@ -180,7 +197,7 @@ body {
 
 #app .ant-btn-text:not(:disabled):hover {
   color: var(--text);
-  background: #eef2ef;
+  background: var(--primary-soft);
 }
 
 #app .ant-btn-dangerous {
@@ -201,7 +218,7 @@ body {
 
 #app .ant-input::placeholder,
 #app .ant-input-affix-wrapper input::placeholder {
-  color: #a8b2ae;
+  color: var(--muted-2);
 }
 
 #app .ant-input:hover,
@@ -219,7 +236,7 @@ body {
 #app .ant-picker-focused,
 #app .ant-select-focused:not(.ant-select-disabled) .ant-select-selector {
   border-color: var(--jade);
-  box-shadow: 0 0 0 3px rgba(23, 104, 92, 0.12);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.12);
 }
 
 #app .ant-form-item-label > label {
@@ -394,18 +411,18 @@ body .ant-drawer .ant-drawer-header {
 
 #app .app-header .global-search .ant-select-selector {
   border-color: transparent;
-  background: #f2f5f3;
+  background: var(--table-head);
   box-shadow: none;
 }
 
 #app .app-header .global-search:hover .ant-select-selector {
-  border-color: #c3d0cc;
-  background: #f6f8f6;
+  border-color: var(--line);
+  background: var(--panel);
 }
 
 #app .app-header .global-search.ant-select-focused .ant-select-selector {
   border-color: var(--jade);
-  background: #ffffff;
+  background: var(--surface);
 }
 
 /* ---------- 登录页 ---------- */
@@ -428,7 +445,7 @@ body .ant-drawer .ant-drawer-header {
   padding: clamp(40px, 6.5vw, 92px);
   overflow: hidden;
   background: var(--ink);
-  color: #f2f5f3;
+  color: var(--sider-text);
 }
 
 .login-hero::before {
@@ -449,11 +466,11 @@ body .ant-drawer .ant-drawer-header {
   right: -12%;
   width: 58vw;
   height: 58vw;
-  border: 1px solid rgba(185, 130, 46, 0.22);
+  border: 1px solid rgba(var(--accent-rgb), 0.22);
   border-radius: 50%;
   box-shadow:
-    0 0 0 90px rgba(185, 130, 46, 0.035),
-    0 0 0 180px rgba(185, 130, 46, 0.02);
+    0 0 0 90px rgba(var(--accent-rgb), 0.035),
+    0 0 0 180px rgba(var(--accent-rgb), 0.02);
   content: "";
   pointer-events: none;
 }
@@ -473,9 +490,9 @@ body .ant-drawer .ant-drawer-header {
   height: 44px;
   place-items: center;
   margin-bottom: 40px;
-  border: 1px solid rgba(185, 130, 46, 0.72);
+  border: 1px solid rgba(var(--accent-rgb), 0.72);
   border-radius: 2px;
-  color: #e8d9b8;
+  color: var(--sider-accent);
   font-size: 18px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -484,7 +501,7 @@ body .ant-drawer .ant-drawer-header {
 .login-hero h1 {
   max-width: 620px;
   margin: 0;
-  color: #f5f2e9;
+  color: var(--sider-text);
   font-size: clamp(38px, 4.4vw, 58px);
   font-weight: 600;
   line-height: 1.14;
@@ -494,7 +511,7 @@ body .ant-drawer .ant-drawer-header {
 .login-hero p {
   max-width: 480px;
   margin: 24px 0 0;
-  color: rgba(233, 240, 237, 0.68);
+  color: rgba(var(--sider-fg), 0.68);
   font-size: 15px;
   line-height: 1.85;
 }
@@ -506,8 +523,8 @@ body .ant-drawer .ant-drawer-header {
   align-items: center;
   margin-top: 0;
   padding-top: 20px;
-  border-top: 1px solid rgba(233, 240, 237, 0.14);
-  color: rgba(233, 240, 237, 0.46);
+  border-top: 1px solid rgba(var(--sider-fg), 0.14);
+  color: rgba(var(--sider-fg), 0.46);
   font-size: 12px;
   letter-spacing: 0.02em;
 }
@@ -517,7 +534,7 @@ body .ant-drawer .ant-drawer-header {
   width: 5px;
   height: 5px;
   margin-right: 8px;
-  border: 1px solid rgba(185, 130, 46, 0.65);
+  border: 1px solid rgba(var(--accent-rgb), 0.65);
   content: "";
   vertical-align: 1px;
 }
@@ -526,7 +543,7 @@ body .ant-drawer .ant-drawer-header {
   display: grid;
   place-items: center;
   padding: 48px clamp(24px, 5vw, 72px);
-  background: #f6f8f6;
+  background: var(--panel);
 }
 
 .login-panel-inner {
@@ -624,9 +641,9 @@ body .ant-drawer .ant-drawer-header {
   border-right: 1px solid rgba(255, 255, 255, 0.06);
   background: linear-gradient(
     180deg,
-    #112522 0%,
-    var(--ink) 38%,
-    #0c1917 100%
+    var(--sider-top) 0%,
+    var(--sider-bg) 38%,
+    var(--sider-bottom) 100%
   ) !important;
 }
 
@@ -674,8 +691,8 @@ body .ant-drawer .ant-drawer-header {
 }
 
 #app .app-sider .ant-menu-item-selected {
-  background: #173b34;
-  color: #f4efe3;
+  background: var(--sider-active);
+  color: var(--sider-text);
 }
 
 #app .app-sider .ant-menu-item,
@@ -695,18 +712,18 @@ body .ant-drawer .ant-drawer-header {
 }
 
 #app .app-sider .ant-menu-item-selected .anticon {
-  color: #e5c98e;
+  color: var(--sider-accent);
 }
 
 #app .app-sider .ant-menu-submenu-title {
-  color: rgba(233, 240, 237, 0.5);
+  color: rgba(var(--sider-fg), 0.5);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.06em;
 }
 
 #app .app-sider .ant-menu-submenu-title:hover {
-  color: rgba(233, 240, 237, 0.86);
+  color: rgba(var(--sider-fg), 0.86);
 }
 
 #app .app-sider .ant-menu-submenu .ant-menu-item {
@@ -714,7 +731,7 @@ body .ant-drawer .ant-drawer-header {
 }
 
 #app .app-sider .ant-menu-item-group-title {
-  color: rgba(233, 240, 237, 0.34);
+  color: rgba(var(--sider-fg), 0.34);
   font-size: 11px;
   letter-spacing: 0.08em;
 }
@@ -726,8 +743,8 @@ body .ant-drawer .ant-drawer-header {
   align-items: center;
   min-height: 64px;
   padding: 14px 16px;
-  border-bottom: 1px solid rgba(233, 240, 237, 0.08);
-  color: #ffffff;
+  border-bottom: 1px solid rgba(var(--sider-fg), 0.08);
+  color: var(--sider-text);
 }
 
 #app .brand-mark {
@@ -735,10 +752,10 @@ body .ant-drawer .ant-drawer-header {
   width: 34px;
   height: 34px;
   place-items: center;
-  border: 1px solid rgba(185, 130, 46, 0.62);
+  border: 1px solid rgba(var(--accent-rgb), 0.62);
   border-radius: 2px;
   background: transparent;
-  color: #e8d9b8;
+  color: var(--sider-accent);
   font-size: 14px;
   font-weight: 600;
 }
@@ -756,7 +773,7 @@ body .ant-drawer .ant-drawer-header {
 
 #app .brand span {
   margin-top: 1px;
-  color: rgba(233, 240, 237, 0.42);
+  color: rgba(var(--sider-fg), 0.42);
   font-size: 10.5px;
   letter-spacing: 0.08em;
 }
@@ -831,7 +848,7 @@ body .ant-drawer .ant-drawer-header {
   margin-top: auto;
   padding: 9px 16px;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
-  color: rgba(233, 240, 237, 0.3);
+  color: rgba(var(--sider-fg), 0.3);
   font-size: 10.5px;
   letter-spacing: 0.08em;
   text-align: left;
@@ -840,7 +857,7 @@ body .ant-drawer .ant-drawer-header {
 }
 
 #app .sidebar-version:hover {
-  color: rgba(233, 240, 237, 0.62);
+  color: rgba(var(--sider-fg), 0.62);
 }
 
 /* ---------- 页面通用结构 ---------- */
@@ -1051,7 +1068,7 @@ body .ant-drawer .ant-drawer-header {
 
 .self-metric-card.good::before,
 .self-mini-metric.good::before {
-  background: #2e7d55;
+  background: var(--success);
 }
 
 .self-metric-card.danger::before,
@@ -1276,6 +1293,13 @@ body .ant-drawer .ant-drawer-header {
     gap: 4px !important;
   }
 
+  #app .app-header .global-search {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
   #app .app-sider {
     position: fixed;
     z-index: 100;
@@ -1283,6 +1307,20 @@ body .ant-drawer .ant-drawer-header {
 
   #app .app-content {
     padding: 12px !important;
+  }
+
+  #app .ant-space {
+    max-width: 100%;
+  }
+
+  #app .ant-space-item {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #app .ant-input-search {
+    width: 100% !important;
+    max-width: 100%;
   }
 
   .page-stack .ant-card-body {
@@ -1344,4 +1382,54 @@ body .ant-drawer .ant-drawer-header {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
+}
+
+/* ---------- 主题切换 ---------- */
+
+body .theme-menu {
+  min-width: 236px;
+  padding: 6px;
+}
+
+body .theme-menu .ant-dropdown-menu-item {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  height: auto;
+  min-height: 36px;
+  margin: 2px 0;
+  padding: 7px 9px;
+  line-height: 1.25;
+}
+
+body .theme-menu .ant-dropdown-menu-item-selected {
+  background: var(--primary-soft);
+}
+
+body .theme-swatch {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+}
+
+body .theme-name {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+body .theme-note {
+  margin-left: auto;
+  color: var(--muted-2);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+body .theme-check {
+  flex: none;
+  color: var(--jade);
+  font-size: 12px;
 }

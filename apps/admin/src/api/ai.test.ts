@@ -15,9 +15,11 @@ describe("ai api", () => {
   beforeEach(() => vi.restoreAllMocks());
 
   it("reads status and knowledge list", async () => {
-    const spy = vi.spyOn(http, "request").mockResolvedValueOnce(
-      ok({ enabled: true, configured: true, model: "test" }),
-    );
+    const spy = vi
+      .spyOn(http, "request")
+      .mockResolvedValueOnce(
+        ok({ enabled: true, configured: true, model: "test" }),
+      );
     await expect(getAiStatus()).resolves.toMatchObject({ model: "test" });
     expect(spy).toHaveBeenCalledWith({ url: "/ai/status" });
 
@@ -27,9 +29,11 @@ describe("ai api", () => {
   });
 
   it("creates knowledge entries", async () => {
-    const spy = vi.spyOn(http, "request").mockResolvedValueOnce(
-      ok({ id: "k1", title: "制度", createdAt: "2026-12-03" }),
-    );
+    const spy = vi
+      .spyOn(http, "request")
+      .mockResolvedValueOnce(
+        ok({ id: "k1", title: "制度", createdAt: "2026-12-03" }),
+      );
     await createAiKnowledge({
       title: "制度",
       content: "内容",
@@ -49,9 +53,11 @@ describe("ai api", () => {
   });
 
   it("posts questions and purchase drafts", async () => {
-    const spy = vi.spyOn(http, "request").mockResolvedValueOnce(
-      ok({ answer: "答案", sources: [], confidence: 0.9, warnings: [] }),
-    );
+    const spy = vi
+      .spyOn(http, "request")
+      .mockResolvedValueOnce(
+        ok({ answer: "答案", sources: [], confidence: 0.9, warnings: [] }),
+      );
     await askAi("怎么报销？");
     expect(spy).toHaveBeenCalledWith({
       method: "POST",

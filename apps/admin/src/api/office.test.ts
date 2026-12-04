@@ -11,7 +11,9 @@ describe("unified approval api", () => {
   it("lists unified approvals", async () => {
     const spy = vi
       .spyOn(http, "request")
-      .mockResolvedValueOnce(ok([{ sourceType: "PROJECT", status: "PENDING" }]));
+      .mockResolvedValueOnce(
+        ok([{ sourceType: "PROJECT", status: "PENDING" }]),
+      );
     await expect(listUnifiedApprovals()).resolves.toHaveLength(1);
     expect(spy).toHaveBeenCalledWith({
       method: "GET",
@@ -20,9 +22,11 @@ describe("unified approval api", () => {
   });
 
   it("posts approve/reject decisions with the source type path", async () => {
-    const spy = vi.spyOn(http, "request").mockResolvedValueOnce(
-      ok({ sourceType: "QUOTE", id: "q1", status: "APPROVED" }),
-    );
+    const spy = vi
+      .spyOn(http, "request")
+      .mockResolvedValueOnce(
+        ok({ sourceType: "QUOTE", id: "q1", status: "APPROVED" }),
+      );
     await decideUnifiedApproval("QUOTE", "q1", "APPROVED", "同意");
     expect(spy).toHaveBeenCalledWith({
       method: "POST",

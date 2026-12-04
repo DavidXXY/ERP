@@ -6,7 +6,9 @@ export type StockMovementType =
   | "OUTBOUND"
   | "RETURN"
   | "SCRAP"
-  | "ADJUSTMENT";
+  | "ADJUSTMENT"
+  | "TRANSFER_IN"
+  | "TRANSFER_OUT";
 
 export type InventoryPart = {
   id: string;
@@ -205,6 +207,67 @@ export function createMaterialReturn(
   return request<MaterialReturn>({
     method: "POST",
     url: `/inventory/issues/${issueId}/returns`,
+    data: payload,
+  });
+}
+
+export type Warehouse = {
+  id: string;
+  code: string;
+  name: string;
+  address?: string;
+  manager?: string;
+  active: boolean;
+};
+
+export type WarehouseStockRow = {
+  partId: string;
+  partCode?: string;
+  partName?: string;
+  qty: number;
+  unitCost?: number;
+};
+
+export type SaveWarehousePayload = {
+  code: string;
+  name: string;
+  address?: string;
+  manager?: string;
+  active: boolean;
+};
+
+export function listWarehouses() {
+  return request<Warehouse[]>({ method: "GET", url: "/inventory/warehouses" });
+}
+
+export function saveWarehouse(
+  id: string | null,
+  payload: SaveWarehousePayload,
+) {
+  return request<Warehouse>({
+    method: id ? "PUT" : "POST",
+    url: id ? `/inventory/warehouses/${id}` : "/inventory/warehouses",
+    data: payload,
+  });
+}
+
+export function listWarehouseStock(id: string) {
+  return request<WarehouseStockRow[]>({
+    method: "GET",
+    url: `/inventory/warehouses/${id}/stock`,
+  });
+}
+
+export function transferWarehouseStock(payload: {
+  fromWarehouseId: string;
+  toWarehouseId: string;
+  partId: string;
+  quantity: number;
+  remark?: string;
+}) {
+  return request<void>({
+    method: "POST",
+    url: "/inventory/warehouses/transfer",
     data: payload,
   });
 }

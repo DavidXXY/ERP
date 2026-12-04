@@ -5,6 +5,7 @@ import com.company.ops.api.common.api.PageResponse;
 import com.company.ops.api.modules.payroll.dto.PayrollDtos.ConfigRequest;
 import com.company.ops.api.modules.payroll.dto.PayrollDtos.ConfigResponse;
 import com.company.ops.api.modules.payroll.dto.PayrollDtos.PayrollRunResponse;
+import com.company.ops.api.modules.payroll.dto.PayrollDtos.ReviewPayrollRequest;
 import com.company.ops.api.modules.payroll.dto.PayrollDtos.RunPayrollRequest;
 import com.company.ops.api.modules.payroll.dto.PayrollDtos.SalaryItemRequest;
 import com.company.ops.api.modules.payroll.dto.PayrollDtos.SalaryItemResponse;
@@ -89,6 +90,15 @@ public class PayrollController {
   @PreAuthorize("hasAuthority('payroll:view')")
   public ApiResponse<PayrollRunResponse> getRun(@PathVariable UUID id) {
     return ApiResponse.ok(payrollService.getRun(id));
+  }
+
+  @PostMapping("/runs/{period}/review")
+  @PreAuthorize("hasAuthority('payroll:manage')")
+  public ApiResponse<PayrollRunResponse> review(
+      @PathVariable String period,
+      @Valid @RequestBody ReviewPayrollRequest request
+  ) {
+    return ApiResponse.ok(payrollService.review(period, request));
   }
 
   @PostMapping("/runs/{period}/pay")

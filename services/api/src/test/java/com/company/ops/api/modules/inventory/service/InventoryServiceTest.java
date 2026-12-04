@@ -10,6 +10,7 @@ import com.company.ops.api.modules.inventory.domain.InventoryIssueOrder;
 import com.company.ops.api.modules.inventory.domain.InventoryPart;
 import com.company.ops.api.modules.inventory.domain.StockMovement;
 import com.company.ops.api.modules.inventory.domain.StockMovementType;
+import com.company.ops.api.modules.inventory.domain.Warehouse;
 import com.company.ops.api.modules.inventory.dto.CreateMaterialIssueRequest;
 import com.company.ops.api.modules.inventory.dto.MaterialIssueLineRequest;
 import com.company.ops.api.modules.inventory.repository.InventoryIssueLineRepository;
@@ -49,12 +50,13 @@ class InventoryServiceTest {
   @Mock private ProjectCostLedgerService costs;
   @Mock private CodeGenerator codes;
   @Mock private DeleteGovernanceService deleteGovernance;
+  @Mock private WarehouseService warehouseService;
   private InventoryService service;
 
   @BeforeEach
   void setUp() {
     service = new InventoryService(parts, movements, issues, issueLines, returns, returnLines,
-        projects, costs, codes, deleteGovernance);
+        projects, costs, codes, deleteGovernance, warehouseService);
   }
 
   @Test
@@ -73,6 +75,9 @@ class InventoryServiceTest {
     part.setStockQty(BigDecimal.TEN);
     part.setUnitCost(new BigDecimal("12.50"));
 
+    Warehouse warehouse = new Warehouse();
+    warehouse.setId(UUID.randomUUID());
+    when(warehouseService.defaultWarehouse()).thenReturn(warehouse);
     when(codes.generate("ISSUE")).thenReturn("LD-20260726-0001");
     when(issues.existsByCode("LD-20260726-0001")).thenReturn(false);
     when(projects.findById(projectId)).thenReturn(Optional.of(project));

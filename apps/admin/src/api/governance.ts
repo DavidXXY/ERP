@@ -261,3 +261,10 @@ export const unreconcileBankLine = (id: string, reason: string) =>
     url: `/governance/bank-lines/${id}/unreconcile`,
     params: { reason },
   });
+
+export const autoMatchBankLines = (from: string, to: string) =>
+  request<{ confirmed: number; ambiguous: number; scanned: number }>({
+    method: "POST",
+    url: "/governance/bank-lines/auto-match",
+    params: { from, to },
+  });

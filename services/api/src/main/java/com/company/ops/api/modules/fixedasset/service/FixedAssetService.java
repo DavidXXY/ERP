@@ -23,9 +23,11 @@ import com.company.ops.api.modules.fixedasset.repository.FixedAssetTransferRepos
 import com.company.ops.api.modules.ledger.domain.AccountingAccount;
 import com.company.ops.api.modules.ledger.repository.AccountingAccountRepository;
 import com.company.ops.api.modules.ledger.service.LedgerService;
+import com.company.ops.api.modules.system.security.UserPrincipal;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -35,6 +37,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -123,7 +126,7 @@ public class FixedAssetService {
       throw new BusinessException("期间 " + period + " 已计提折旧");
     }
     LocalDate runDate = YearMonth.parse(period).atEndOfMonth();
-    List<FixedAsset> assets = assetRepository.findDepreciableAssets(DEPRECIABLE_STATUSES, period);
+    List<FixedAsset> assets = assetRepository.findDepreciableAssets(DEPRECIABLE_STATUSES, period, YearMonth.parse(period).atDay(1));
     if (assets.isEmpty()) throw new BusinessException("期间 " + period + " 没有需要计提折旧的资产");
 
     BigDecimal total = BigDecimal.ZERO;
@@ -231,23 +234,57 @@ public class FixedAssetService {
     disposal.setNetBookValue(netBookValue);
     disposal.setGainLoss(gainLoss);
     disposal.setRemark(trim(request.remark()));
-    FixedAssetDisposal saved = disposalRepository.save(disposal);
+    disposal.setStatus("PENDING_APPROVAL");
+    disposal.setApplicant(currentName());
+    return toDisposalResponse(disposalRepository.save(disposal));
+  }
 
+  @Transactional
+  public DisposalResponse decideDisposal(UUID id, DecideDisposalRequest request) {
+    FixedAssetDisposal disposal = disposalRepository.findById(id)
+        .orElseThrow(() -> new BusinessException("处置申请不存在"));
+    if (!"PENDING_APPROVAL".equals(disposal.getStatus())) {
+      throw new BusinessException("该处置申请已处理");
+    }
+    String decision = request.decision() == null ? "" : request.decision().trim().toUpperCase();
+    if (!"APPROVED".equals(decision) && !"REJECTED".equals(decision)) {
+      throw new BusinessException("审批决定必须为 APPROVED 或 REJECTED");
+    }
+    String approver = currentName();
+    if (approver.equals(disposal.getApplicant())) {
+      throw new BusinessException("处置申请人与审批人必须分离");
+    }
+    disposal.setApprovedBy(approver);
+    disposal.setApprovedAt(OffsetDateTime.now());
+    disposal.setApprovalComment(trim(request.comment()));
+    if ("REJECTED".equals(decision)) {
+      disposal.setStatus("REJECTED");
+      return toDisposalResponse(disposalRepository.save(disposal));
+    }
+
+    FixedAsset asset = assetRepository.findByIdForUpdate(disposal.getAssetId())
+        .orElseThrow(() -> new BusinessException("固定资产不存在"));
+    if ("DISPOSED".equals(asset.getStatus()) || "SCRAPPED".equals(asset.getStatus())) {
+      throw new BusinessException("资产已处置或已报废");
+    }
     asset.setStatus("DISPOSED");
     assetRepository.save(asset);
 
     String description = "固定资产处置 " + asset.getCode() + " " + asset.getName();
     List<PostingLine> postings = new ArrayList<>();
     postings.add(new PostingLine("1601", accountName("1601", "固定资产"),
-        BigDecimal.ZERO, originalValue, description));
+        BigDecimal.ZERO, asset.getOriginalValue(), description));
+    BigDecimal accumulated = amount(asset.getAccumulatedDepreciation());
     if (accumulated.signum() > 0) {
       postings.add(new PostingLine("1602", accountName("1602", "累计折旧"),
           accumulated, BigDecimal.ZERO, description));
     }
+    BigDecimal proceeds = amount(disposal.getProceeds());
     if (proceeds.signum() > 0) {
       postings.add(new PostingLine("1002", accountName("1002", "银行存款"),
           proceeds, BigDecimal.ZERO, description));
     }
+    BigDecimal gainLoss = amount(disposal.getGainLoss());
     if (gainLoss.signum() > 0) {
       postings.add(new PostingLine("6711", accountName("6711", "资产处置损益"),
           BigDecimal.ZERO, gainLoss, description));
@@ -255,9 +292,10 @@ public class FixedAssetService {
       postings.add(new PostingLine("6711", accountName("6711", "资产处置损益"),
           gainLoss.negate(), BigDecimal.ZERO, description));
     }
-    ledgerService.post("FIXED_ASSET_DISPOSAL", saved.getCode(), request.disposalDate(), description, postings);
+    ledgerService.post("FIXED_ASSET_DISPOSAL", disposal.getCode(), disposal.getDisposalDate(), description, postings);
 
-    return toDisposalResponse(saved);
+    disposal.setStatus("POSTED");
+    return toDisposalResponse(disposalRepository.save(disposal));
   }
 
   @Transactional(readOnly = true)
@@ -383,7 +421,15 @@ public class FixedAssetService {
   private DisposalResponse toDisposalResponse(FixedAssetDisposal disposal) {
     return new DisposalResponse(disposal.getId(), disposal.getCode(), disposal.getAssetId(),
         disposal.getDisposalDate(), disposal.getMethod(), disposal.getProceeds(), disposal.getNetBookValue(),
-        disposal.getGainLoss(), disposal.getRemark(), disposal.getCreatedAt());
+        disposal.getGainLoss(), disposal.getRemark(), disposal.getCreatedAt(), disposal.getStatus(),
+        disposal.getApplicant(), disposal.getApprovedBy(), disposal.getApprovedAt(),
+        disposal.getApprovalComment());
+  }
+
+  private String currentName() {
+    var authentication = SecurityContextHolder.getContext().getAuthentication();
+    return authentication != null && authentication.getPrincipal() instanceof UserPrincipal principal
+        ? principal.displayName() : "系统";
   }
 
   private CountResponse toCountResponse(FixedAssetCount count, List<FixedAssetCountLine> lines) {

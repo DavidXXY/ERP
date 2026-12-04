@@ -16,6 +16,10 @@ public interface SupplierInvoiceRepository extends JpaRepository<SupplierInvoice
   boolean existsByInvoiceNo(String no);
   Optional<SupplierInvoice> findByClientRequestId(String clientRequestId);
 
+  @Query("select coalesce(sum(i.amount), 0) from SupplierInvoice i "
+      + "where i.receiptId = :receiptId and i.approvalStatus = 'APPROVED'")
+  BigDecimal sumApprovedAmountByReceipt(@Param("receiptId") UUID receiptId);
+
   @Query("select coalesce(count(i), 0) as invoiceCount, coalesce(sum(i.amount), 0) as invoiceAmount "
       + "from SupplierInvoice i where i.supplierId = :supplierId")
   InvoiceSupplierTotals aggregateBySupplier(@Param("supplierId") UUID supplierId);

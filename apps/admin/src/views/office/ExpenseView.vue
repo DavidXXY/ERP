@@ -177,6 +177,24 @@
                   style="width: 120px"
                 />
               </template>
+              <template v-else-if="column.key === 'taxRate'">
+                <a-input-number
+                  v-model:value="record.taxRate"
+                  :min="0"
+                  :max="100"
+                  :precision="2"
+                  style="width: 90px"
+                  @change="computeTax(record)"
+                />
+              </template>
+              <template v-else-if="column.key === 'taxAmount'">
+                <a-input-number
+                  v-model:value="record.taxAmount"
+                  :min="0"
+                  :precision="2"
+                  style="width: 110px"
+                />
+              </template>
               <template v-else-if="column.key === 'description'">
                 <a-input
                   v-model:value="record.description"
@@ -310,6 +328,8 @@ const lineColumns = [
   { title: "费用类型", key: "expenseType", width: 130 },
   { title: "发生日期", key: "expenseDate", width: 150 },
   { title: "明细金额（含税，元）", key: "amount", width: 190 },
+  { title: "税率(%)", key: "taxRate", width: 110 },
+  { title: "进项税额", key: "taxAmount", width: 130 },
   { title: "说明", key: "description", width: 260 },
   { title: "发票", key: "invoice", width: 220 },
   { title: "操作", key: "action", width: 80, fixed: "right" as const },
@@ -382,6 +402,14 @@ function onClaimantChange(id: string) {
   expenseForm.claimantName =
     references.users.find((i) => i.id === id)?.displayName || "";
 }
+function computeTax(line: ExpenseDraftLine) {
+  const rate = Number(line.taxRate || 0);
+  const gross = Number(line.amount || 0);
+  line.taxAmount =
+    rate > 0 && gross > 0
+      ? Math.round(((gross * rate) / (100 + rate)) * 100) / 100
+      : 0;
+}
 function newLine(): ExpenseDraftLine {
   return {
     rowKey: `${Date.now()}-${Math.random()}`,
@@ -389,6 +417,8 @@ function newLine(): ExpenseDraftLine {
     amount: 0,
     expenseDate: today(),
     description: "",
+    taxRate: 0,
+    taxAmount: 0,
   };
 }
 function addLine() {

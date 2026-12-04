@@ -8,6 +8,8 @@ import com.company.ops.api.modules.finance.domain.PaymentRecord;
 import com.company.ops.api.modules.finance.dto.PaymentSplit;
 import com.company.ops.api.modules.finance.repository.PaymentRecordRepository;
 import com.company.ops.api.modules.ledger.dto.LedgerDtos.PostingLine;
+import com.company.ops.api.modules.finance.dto.CreatePaymentApplicationRequest;
+import com.company.ops.api.modules.finance.service.FinanceService;
 import com.company.ops.api.modules.ledger.service.LedgerService;
 import com.company.ops.api.modules.office.service.OfficeService;
 import com.company.ops.api.modules.office.dto.OfficeDtos.ProcessApprovalRequest;
@@ -138,6 +140,9 @@ public class ProcurementService {
 
   private final CodeGenerator codeGenerator;
   private final SupplierRepository supplierRepository;
+
+  @jakarta.persistence.PersistenceContext
+  private jakarta.persistence.EntityManager entityManager;
   private final SupplierCategoryRepository supplierCategoryRepository;
   private final PurchaseRequestRepository requestRepository;
   private final PurchaseRequestApprovalRecordRepository requestApprovalRepository;
@@ -159,6 +164,7 @@ public class ProcurementService {
   private final ProcurementReturnOrderRepository returnRepository;
   private final MaterialCategoryRepository materialCategoryRepository;
   private final PaymentRecordRepository paymentRecordRepository;
+  private final FinanceService financeService;
   private final LedgerService ledgerService;
   private final FileStorageService storage;
   private final ProcurementArrivalService arrivals;
@@ -199,7 +205,8 @@ public class ProcurementService {
       ProcurementApprovalRuleRepository approvalRuleRepository,
       OfficeService officeService,
       FrameworkAgreementItemRepository frameworkAgreementItemRepository,
-      FrameworkAgreementRepository frameworkAgreementRepository
+      FrameworkAgreementRepository frameworkAgreementRepository,
+      FinanceService financeService
   ) {
     this.codeGenerator = codeGenerator;
     this.supplierRepository = supplierRepository;
@@ -232,6 +239,7 @@ public class ProcurementService {
     this.officeService = officeService;
     this.frameworkAgreementItemRepository = frameworkAgreementItemRepository;
     this.frameworkAgreementRepository = frameworkAgreementRepository;
+    this.financeService = financeService;
   }
 
   @Transactional(readOnly = true)
@@ -244,7 +252,85 @@ public class ProcurementService {
         .toList();
   }
 
+  /** 创建/编辑供应商前查重：统一社会信用代码相同或规范化名称相等判 EXACT，名称包含判 SIMILAR。 */
   @Transactional(readOnly = true)
+  public java.util.List<com.company.ops.api.modules.procurement.dto.SupplierDuplicateResponse> supplierDuplicates(
+      String name, String creditCode, java.util.UUID excludeId) {
+    String query = normalizeSupplierName(name);
+    String code = creditCode == null ? "" : creditCode.trim().toUpperCase(java.util.Locale.ROOT);
+    if (query.isEmpty() && code.isEmpty()) {
+      return java.util.List.of();
+    }
+    return supplierRepository.findAll(org.springframework.data.domain.Sort.by(
+            org.springframework.data.domain.Sort.Direction.DESC, "createdAt")).stream()
+        .filter(supplier -> excludeId == null || !excludeId.equals(supplier.getId()))
+        .map(supplier -> {
+          String candidate = normalizeSupplierName(supplier.getName());
+          String supplierCode = supplier.getUnifiedSocialCreditCode() == null
+              ? "" : supplier.getUnifiedSocialCreditCode().trim().toUpperCase(java.util.Locale.ROOT);
+          String type = (!code.isEmpty() && code.equals(supplierCode))
+              || (!query.isEmpty() && query.equals(candidate)) ? "EXACT"
+              : (!query.isEmpty() && (candidate.contains(query) || query.contains(candidate))) ? "SIMILAR" : null;
+          return type == null ? null : new java.util.AbstractMap.SimpleEntry<>(supplier, type);
+        })
+        .filter(java.util.Objects::nonNull)
+        .sorted((left, right) -> {
+          boolean leftExact = "EXACT".equals(left.getValue());
+          boolean rightExact = "EXACT".equals(right.getValue());
+          return leftExact == rightExact ? 0 : (leftExact ? -1 : 1);
+        })
+        .limit(20)
+        .map(entry -> new com.company.ops.api.modules.procurement.dto.SupplierDuplicateResponse(
+            entry.getKey().getId(), entry.getKey().getCode(), entry.getKey().getName(),
+            entry.getKey().getUnifiedSocialCreditCode(), entry.getKey().getAdmissionStatus(),
+            entry.getValue()))
+        .toList();
+  }
+
+  /** 把源供应商的采购引用迁移到目标供应商后删除源；失败时事务回滚。 */
+  @Transactional
+  public com.company.ops.api.modules.procurement.dto.MergeSupplierResult mergeSupplier(
+      java.util.UUID sourceId, java.util.UUID targetId) {
+    if (sourceId.equals(targetId)) {
+      throw new com.company.ops.api.common.exception.BusinessException("不能合并到自身");
+    }
+    supplierRepository.findById(sourceId)
+        .orElseThrow(() -> new com.company.ops.api.common.exception.BusinessException("源供应商不存在"));
+    supplierRepository.findById(targetId)
+        .orElseThrow(() -> new com.company.ops.api.common.exception.BusinessException("目标供应商不存在"));
+    @SuppressWarnings("unchecked")
+    java.util.List<String> tables = entityManager.createNativeQuery(
+            "select table_name from information_schema.columns "
+                + "where table_schema = 'public' and column_name = 'supplier_id' "
+                + "and table_name <> 'procurement_suppliers' order by table_name")
+        .getResultList();
+    java.util.List<com.company.ops.api.modules.procurement.dto.MergeSupplierResult.TableMove> moves =
+        new java.util.ArrayList<>();
+    for (String table : tables) {
+      if (!table.matches("[a-z_][a-z0-9_]*")) {
+        continue;
+      }
+      int rows = entityManager.createNativeQuery(
+              "update " + table + " set supplier_id = ?1 where supplier_id = ?2")
+          .setParameter(1, targetId).setParameter(2, sourceId).executeUpdate();
+      if (rows > 0) {
+        moves.add(new com.company.ops.api.modules.procurement.dto.MergeSupplierResult.TableMove(table, rows));
+      }
+    }
+    entityManager.createNativeQuery("delete from procurement_suppliers where id = ?1")
+        .setParameter(1, sourceId).executeUpdate();
+    return new com.company.ops.api.modules.procurement.dto.MergeSupplierResult(
+        sourceId.toString(), targetId.toString(), moves);
+  }
+
+  private String normalizeSupplierName(String value) {
+    return value == null ? "" : value.toLowerCase(java.util.Locale.ROOT)
+        .replaceAll("[\\s\\u3000]", "")
+        .replace("（", "(").replace("）", ")")
+        .replace("有限公司", "").replace("有限责任公司", "").replace("公司", "")
+        .replaceAll("[,.，。()]", "");
+  }
+
   public Page<SupplierResponse> listSuppliers(Pageable pageable) {
     Page<Supplier> suppliers = supplierRepository.findAll(pageable);
     Map<UUID, SupplierFinancialSummary> summaries = supplierFinancialSummaries(
@@ -1203,55 +1289,27 @@ public class ProcurementService {
         payable.setPaymentReceiptContentType(stored.contentType());
         payable.setPaymentReceiptSizeBytes(stored.sizeBytes());
       }
-      payable.setPaidAmount(amount(payable.getPaidAmount()).add(total));
-      payable.setPaidAt(splits.get(0).paidDate());
-      payable.setPaymentNote(request.paymentNote() == null ? null : request.paymentNote().trim());
-      payable.setPaymentReceiptUploadedBy(currentName());
-      payable.setPaymentReceiptUploadedAt(OffsetDateTime.now());
-      BigDecimal totalPaid = amount(payable.getPaidAmount());
-      payable.setStatus(totalPaid.compareTo(effective) >= 0
-          ? PayableStatus.PAID : PayableStatus.PARTIAL_PAID);
-      ProcurementPayable saved = payableRepository.save(payable);
-      Supplier supplier = supplierRepository.findById(saved.getSupplierId()).orElse(null);
-      PurchaseOrder order = orderRepository.findById(saved.getOrderId()).orElse(null);
-      int index = 1;
-      for (PaymentSplit split : splits) {
-        String baseRecordCode = codeGenerator.generate("PAYMENT_RECORD");
-        String recordCode = splits.size() == 1 ? baseRecordCode : baseRecordCode + "-" + index;
-        while (paymentRecordRepository.existsByCode(recordCode)) {
-          baseRecordCode = codeGenerator.generate("PAYMENT_RECORD");
-          recordCode = splits.size() == 1 ? baseRecordCode : baseRecordCode + "-" + index;
-        }
-        PaymentRecord payment = new PaymentRecord();
-        payment.setCode(recordCode);
-        payment.setApplicationId(null);
-        payment.setPayableId(saved.getId());
-        payment.setSupplierId(saved.getSupplierId());
-        payment.setAmount(split.amount());
-        payment.setPaidDate(split.paidDate());
-        payment.setPaymentMethod(split.paymentMethod());
-        payment.setBankReference(split.bankReference());
-        payment.setPayerName(currentName());
-        payment.setPayerUserId(currentUserId());
-        payment.setSourceType("DIRECT");
-        payment.setNote(split.note() == null ? request.paymentNote() : split.note());
-        PaymentRecord savedPayment = paymentRecordRepository.save(payment);
-        ledgerService.post("PAYMENT", savedPayment.getCode(), savedPayment.getPaidDate(),
-            "采购直付供应商货款 " + savedPayment.getCode(), List.of(
-                new PostingLine("2202", "应付账款", savedPayment.getAmount(), BigDecimal.ZERO, saved.getCode()),
-                new PostingLine("1002", "银行存款", BigDecimal.ZERO, savedPayment.getAmount(), split.bankReference())
-            ));
-        index++;
-      }
+      financeService.createApplication(new CreatePaymentApplicationRequest(
+          null,
+          payable.getId(),
+          total,
+          splits.get(0).paidDate(),
+          currentName(),
+          request.paymentNote() == null || request.paymentNote().isBlank()
+              ? "采购货款 " + payable.getCode()
+              : request.paymentNote().trim(),
+          null
+      ));
+      Supplier supplier = supplierRepository.findById(payable.getSupplierId()).orElse(null);
+      PurchaseOrder order = orderRepository.findById(payable.getOrderId()).orElse(null);
       String receiptTip = file != null && !file.isEmpty()
-          ? "，付款回单附件可在门户财务页面下载。" : "。";
-      portalNotifier.notify(saved.getSupplierId(), "PAYABLE",
-          "付款已登记",
-          "应付单 " + saved.getCode() + " 已登记付款 "
-              + total.stripTrailingZeros().toPlainString() + " 元"
-              + receiptTip,
-          "PAYABLE", saved.getId());
-      return toPayableResponse(saved, supplier, order);
+          ? "，付款回单附件已上传。" : "。";
+      portalNotifier.notify(payable.getSupplierId(), "PAYABLE",
+          "付款申请已提交",
+          "应付单 " + payable.getCode() + " 的付款申请已提交审批，金额 "
+              + total.stripTrailingZeros().toPlainString() + " 元" + receiptTip,
+          "PAYABLE", payable.getId());
+      return toPayableResponse(payable, supplier, order);
     } catch (RuntimeException exception) {
       if (stored != null) storage.delete(stored.relativePath());
       throw exception;

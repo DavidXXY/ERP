@@ -456,6 +456,80 @@ public class CustomerService {
     entityManager.createNativeQuery("DELETE FROM crm_customers WHERE id = ?1").setParameter(1, id).executeUpdate();
   }
 
+  /** 创建/编辑客户前的查重：规范化名称后完全相同判 EXACT，包含关系判 SIMILAR。 */
+  @Transactional(readOnly = true)
+  public java.util.List<com.company.ops.api.modules.crm.dto.CustomerDuplicateResponse> duplicates(
+      String name, java.util.UUID excludeId) {
+    if (name == null || name.isBlank()) {
+      return java.util.List.of();
+    }
+    String query = normalizeName(name);
+    return customerRepository.findAllByOrderByCreatedAtDesc().stream()
+        .filter(customer -> excludeId == null || !excludeId.equals(customer.getId()))
+        .map(customer -> {
+          String candidate = normalizeName(customer.getName());
+          String type = candidate.equals(query) ? "EXACT"
+              : (candidate.contains(query) || query.contains(candidate)) ? "SIMILAR" : null;
+          return type == null ? null : new java.util.AbstractMap.SimpleEntry<>(customer, type);
+        })
+        .filter(java.util.Objects::nonNull)
+        .sorted((left, right) -> {
+          boolean leftExact = "EXACT".equals(left.getValue());
+          boolean rightExact = "EXACT".equals(right.getValue());
+          return leftExact == rightExact ? 0 : (leftExact ? -1 : 1);
+        })
+        .limit(20)
+        .map(entry -> new com.company.ops.api.modules.crm.dto.CustomerDuplicateResponse(
+            entry.getKey().getId(), entry.getKey().getCode(), entry.getKey().getName(),
+            entry.getKey().getLevel() == null ? null : entry.getKey().getLevel().name(),
+            entry.getKey().getOwnerName(), entry.getValue()))
+        .toList();
+  }
+
+  /** 把 source 客户的业务引用整体迁移到 target，然后删除 source。失败时事务回滚。 */
+  @Transactional
+  public com.company.ops.api.modules.crm.dto.MergeResultResponse mergeCustomer(
+      java.util.UUID sourceId, java.util.UUID targetId) {
+    if (sourceId.equals(targetId)) {
+      throw new com.company.ops.api.common.exception.BusinessException("不能合并到自身");
+    }
+    customerRepository.findById(sourceId)
+        .orElseThrow(() -> new com.company.ops.api.common.exception.BusinessException("源客户不存在"));
+    customerRepository.findById(targetId)
+        .orElseThrow(() -> new com.company.ops.api.common.exception.BusinessException("目标客户不存在"));
+    @SuppressWarnings("unchecked")
+    java.util.List<String> tables = entityManager.createNativeQuery(
+            "select table_name from information_schema.columns "
+                + "where table_schema = 'public' and column_name = 'customer_id' "
+                + "and table_name <> 'crm_customers' order by table_name")
+        .getResultList();
+    java.util.List<com.company.ops.api.modules.crm.dto.MergeResultResponse.TableMove> moves =
+        new java.util.ArrayList<>();
+    for (String table : tables) {
+      if (!table.matches("[a-z_][a-z0-9_]*")) {
+        continue;
+      }
+      int rows = entityManager.createNativeQuery(
+              "update " + table + " set customer_id = ?1 where customer_id = ?2")
+          .setParameter(1, targetId).setParameter(2, sourceId).executeUpdate();
+      if (rows > 0) {
+        moves.add(new com.company.ops.api.modules.crm.dto.MergeResultResponse.TableMove(table, rows));
+      }
+    }
+    entityManager.createNativeQuery("delete from crm_customers where id = ?1")
+        .setParameter(1, sourceId).executeUpdate();
+    return new com.company.ops.api.modules.crm.dto.MergeResultResponse(
+        sourceId.toString(), targetId.toString(), moves);
+  }
+
+  private String normalizeName(String value) {
+    return value == null ? "" : value.toLowerCase(java.util.Locale.ROOT)
+        .replaceAll("[\\s\\u3000]", "")
+        .replace("（", "(").replace("）", ")")
+        .replace("有限公司", "").replace("有限责任公司", "").replace("公司", "")
+        .replaceAll("[,.，。()]", "");
+  }
+
   private CustomerSummaryResponse toSummary(
       Customer customer,
       BigDecimal signedOrderAmount,

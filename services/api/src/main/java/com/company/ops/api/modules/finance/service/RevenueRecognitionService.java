@@ -5,7 +5,10 @@ import static com.company.ops.api.modules.ledger.dto.LedgerDtos.PostingLine;
 
 import com.company.ops.api.common.exception.BusinessException;
 import com.company.ops.api.common.service.CodeGenerator;
+import com.company.ops.api.modules.crm.domain.Receivable;
+import com.company.ops.api.modules.crm.domain.ReceivableStatus;
 import com.company.ops.api.modules.crm.domain.ServiceContract;
+import com.company.ops.api.modules.crm.repository.ReceivableRepository;
 import com.company.ops.api.modules.crm.repository.ServiceContractRepository;
 import com.company.ops.api.modules.finance.domain.ContractMilestone;
 import com.company.ops.api.modules.finance.domain.RevenueRecognition;
@@ -16,6 +19,7 @@ import com.company.ops.api.modules.ledger.service.LedgerService;
 import com.company.ops.api.modules.system.security.UserPrincipal;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -34,6 +38,7 @@ public class RevenueRecognitionService {
   private final ServiceContractRepository contractRepository;
   private final RevenueLedgerService revenueLedgerService;
   private final LedgerService ledgerService;
+  private final ReceivableRepository receivableRepository;
   private final CodeGenerator codeGenerator;
 
   public RevenueRecognitionService(ContractMilestoneRepository milestoneRepository,
@@ -41,12 +46,14 @@ public class RevenueRecognitionService {
       ServiceContractRepository contractRepository,
       RevenueLedgerService revenueLedgerService,
       LedgerService ledgerService,
+      ReceivableRepository receivableRepository,
       CodeGenerator codeGenerator) {
     this.milestoneRepository = milestoneRepository;
     this.recognitionRepository = recognitionRepository;
     this.contractRepository = contractRepository;
     this.revenueLedgerService = revenueLedgerService;
     this.ledgerService = ledgerService;
+    this.receivableRepository = receivableRepository;
     this.codeGenerator = codeGenerator;
   }
 
@@ -99,6 +106,21 @@ public class RevenueRecognitionService {
         RevenueRecognition.SOURCE_CONTRACT_MILESTONE, milestone.getId(), code,
         netRevenue, taxAmount, grossRevenue, taxRate, request.recognizeDate(),
         currentName(), milestone.getName());
+
+    String receivableSourceNo = "MILE-" + milestone.getId();
+    if (!receivableRepository.existsBySourceNo(receivableSourceNo)) {
+      Receivable receivable = new Receivable();
+      receivable.setCustomerId(contract.getCustomerId());
+      receivable.setContractId(contract.getId());
+      receivable.setCode(codeGenerator.generate("RECEIVABLE"));
+      receivable.setSourceNo(receivableSourceNo);
+      receivable.setAmount(grossRevenue);
+      receivable.setSettledAmount(BigDecimal.ZERO);
+      receivable.setDueDate(request.recognizeDate().plusDays(30));
+      receivable.setStatus(ReceivableStatus.INVOICE_PENDING);
+      receivable.setRevenueRecognized(true);
+      receivableRepository.save(receivable);
+    }
 
     milestone.setStatus("RECOGNIZED");
     milestone.setRecognizedDate(request.recognizeDate());

@@ -495,6 +495,12 @@
                   >导入流水</a-button
                 ></a-upload
               >
+              <a-button
+                v-if="canReconcile"
+                :loading="autoMatching"
+                @click="autoMatch"
+                >自动勾对</a-button
+              >
             </a-space>
           </div>
           <a-table
@@ -800,6 +806,7 @@ import {
   importBankLines,
   listAccountingPeriods,
   listBankLines,
+  autoMatchBankLines,
   listControlExceptions,
   listControls,
   listControlTypes,
@@ -1128,6 +1135,26 @@ async function loadBankLines() {
     bankLines.value = await listBankLines(bankStatus.value);
   } catch (error) {
     message.error((error as Error).message);
+  }
+}
+const autoMatching = ref(false);
+async function autoMatch() {
+  autoMatching.value = true;
+  try {
+    const now = new Date();
+    const from = new Date(now.getFullYear(), now.getMonth(), 1)
+      .toISOString()
+      .slice(0, 10);
+    const to = now.toISOString().slice(0, 10);
+    const result = await autoMatchBankLines(from, to);
+    message.success(
+      `扫描 ${result.scanned} 条，自动确认 ${result.confirmed} 条，待人工 ${result.ambiguous} 条`,
+    );
+    await loadBankLines();
+  } catch (error) {
+    message.error((error as Error).message);
+  } finally {
+    autoMatching.value = false;
   }
 }
 async function openHistory(

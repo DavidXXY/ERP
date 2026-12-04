@@ -6,6 +6,7 @@ import com.company.ops.api.common.tenant.TenantContext;
 import com.company.ops.api.modules.maintenance.domain.WorkOrder;
 import com.company.ops.api.modules.maintenance.repository.WorkOrderRepository;
 import com.company.ops.api.modules.ledger.dto.LedgerDtos.PostingLine;
+import com.company.ops.api.modules.finance.service.BudgetService;
 import com.company.ops.api.modules.ledger.service.LedgerService;
 import com.company.ops.api.modules.office.domain.ApprovalAction;
 import com.company.ops.api.modules.office.domain.ApprovalRequest;
@@ -139,6 +140,7 @@ public class OfficeService {
   private final SystemRoleRepository roleRepository;
   private final SystemOrganizationRepository organizationRepository;
   private final LedgerService ledgerService;
+  private final BudgetService budgetService;
   private final SystemAuditLogRepository auditLogRepository;
   private final ApprovalFlowSecurity approvalFlowSecurity;
   private final DeleteGovernanceService deleteGovernanceService;
@@ -158,7 +160,8 @@ public class OfficeService {
 	                       DeleteGovernanceService deleteGovernanceService,
                        OfficeDocumentService documentService,
                        ReportHoursService reportHoursService,
-                       OfficeNotificationService notificationService) {
+                       OfficeNotificationService notificationService,
+                       BudgetService budgetService) {
     this.approvalRepository = approvalRepository; this.actionRepository = actionRepository; this.runtimeNodeRepository = runtimeNodeRepository;
     this.expenseRepository = expenseRepository; this.expenseLineRepository = expenseLineRepository; this.outsourceRepository = outsourceRepository;
     this.travelRepository = travelRepository; this.sealRepository = sealRepository;
@@ -174,6 +177,7 @@ public class OfficeService {
     this.documentService = documentService;
     this.reportHoursService = reportHoursService;
     this.notificationService = notificationService;
+    this.budgetService = budgetService;
 	  }
 
   @Transactional(readOnly = true)
@@ -1044,8 +1048,26 @@ public class OfficeService {
         if (expense.getWorkOrderId() != null) workOrderRepository.findById(expense.getWorkOrderId()).ifPresent(order -> {
           order.setTravelCost(amount(order.getTravelCost()).add(expense.getAmount())); order.setCostAmount(amount(order.getCostAmount()).add(expense.getAmount())); workOrderRepository.save(order);
         });
+        String scopeType = expense.getProjectId() != null
+            ? BudgetService.SCOPE_PROJECT : BudgetService.SCOPE_COMPANY;
+        for (ExpenseClaimLine line : lines) {
+          budgetService.checkAndConsume(line.getExpenseDate(), scopeType, expense.getProjectId(),
+              expenseAccount(line.getExpenseType()), line.getAmount());
+        }
         List<PostingLine> postings = new ArrayList<>();
-        lines.forEach(line -> postings.add(new PostingLine(expenseAccount(line.getExpenseType()), expenseAccountName(line.getExpenseType()), line.getAmount(), BigDecimal.ZERO, line.getDescription())));
+        for (ExpenseClaimLine line : lines) {
+          BigDecimal tax = amount(line.getTaxAmount());
+          if (tax.signum() < 0 || tax.compareTo(line.getAmount()) >= 0) {
+            throw new BusinessException("第 " + line.getLineNo() + " 行进项税额必须小于报销金额");
+          }
+          postings.add(new PostingLine(expenseAccount(line.getExpenseType()),
+              expenseAccountName(line.getExpenseType()), line.getAmount().subtract(tax),
+              BigDecimal.ZERO, line.getDescription()));
+          if (tax.signum() > 0) {
+            postings.add(new PostingLine("22210101", "应交增值税-进项税额", tax, BigDecimal.ZERO,
+                "进项税 " + line.getDescription()));
+          }
+        }
         postings.add(new PostingLine("2241", "其他应付款", BigDecimal.ZERO, expense.getAmount(), expense.getClaimantName()));
         ledgerService.post("EXPENSE", expense.getCode(), expense.getExpenseDate(), "费用报销 " + expense.getCode(), postings);
       } else expense.setStatus(ExpenseStatus.REJECTED);
@@ -1207,7 +1229,7 @@ public class OfficeService {
     if (request.expenseType() == null || request.amount() == null || request.expenseDate() == null || request.description() == null || request.description().isBlank()) {
       throw new BusinessException("请至少填写一条报销明细");
     }
-    return List.of(new CreateExpenseLineRequest(request.expenseType(), request.amount(), request.expenseDate(), request.description(), null, null, null));
+    return List.of(new CreateExpenseLineRequest(request.expenseType(), request.amount(), request.expenseDate(), request.description(), null, null, null, null, BigDecimal.ZERO));
   }
 
   private List<ExpenseClaimLine> saveExpenseLines(UUID expenseId, List<CreateExpenseLineRequest> lines) {
@@ -1220,6 +1242,8 @@ public class OfficeService {
       entity.setAmount(line.amount()); entity.setExpenseDate(line.expenseDate()); entity.setDescription(line.description());
       entity.setInvoiceFileName(trimToNull(line.invoiceFileName())); entity.setInvoiceContentType(trimToNull(line.invoiceContentType()));
       entity.setInvoiceSizeBytes(line.invoiceSizeBytes());
+      entity.setTaxRate(line.taxRate());
+      entity.setTaxAmount(amount(line.taxAmount()));
       entities.add(entity);
     }
     return expenseLineRepository.saveAll(entities);
@@ -1293,7 +1317,7 @@ public class OfficeService {
   }
   private ApprovalRuntimeNodeResponse toRuntimeNode(ApprovalRuntimeNode item) { return new ApprovalRuntimeNodeResponse(item.getId(), item.getStepNo(), item.getNodeStatus(), item.getApprovalMode(), item.getStepPolicy(), item.getAssigneeType(), item.getAssigneeId(), item.getAssigneeName(), item.getSourceType(), item.getSourceValue(), item.getConditionText(), item.getSlaHours(), item.getDueAt(), item.getRemindedAt(), item.getEscalatedAt(), item.getCompletedAt(), item.getApproverName(), item.getApprovalComment()); }
   private ExpenseResponse toExpense(ExpenseClaim item, Project project, WorkOrder order, List<ExpenseClaimLine> lines) { return new ExpenseResponse(item.getId(), item.getCode(), item.getClaimantId(), item.getClaimantName(), item.getProjectId(), project == null ? null : project.getCode(), item.getWorkOrderId(), order == null ? null : order.getCode(), item.getExpenseType(), item.getAmount(), item.getExpenseDate(), item.getDescription(), item.getStatus(), item.getApprovalRequestId(), lines.stream().map(this::toExpenseLine).toList(), item.getPaidDate(), item.getPaymentReference(), item.getPaidByName(), item.getPaidAt()); }
-  private ExpenseLineResponse toExpenseLine(ExpenseClaimLine item) { return new ExpenseLineResponse(item.getId(), item.getLineNo(), item.getExpenseType(), item.getAmount(), item.getExpenseDate(), item.getDescription(), item.getInvoiceFileName(), item.getInvoiceContentType(), item.getInvoiceSizeBytes()); }
+  private ExpenseLineResponse toExpenseLine(ExpenseClaimLine item) { return new ExpenseLineResponse(item.getId(), item.getLineNo(), item.getExpenseType(), item.getAmount(), item.getExpenseDate(), item.getDescription(), item.getInvoiceFileName(), item.getInvoiceContentType(), item.getInvoiceSizeBytes(), item.getTaxRate(), item.getTaxAmount()); }
   private OutsourceResponse toOutsource(OutsourceOrder item, Supplier supplier, Project project, WorkOrder order) { return new OutsourceResponse(item.getId(), item.getCode(), item.getSupplierId(), supplier == null ? null : supplier.getName(), item.getProjectId(), project == null ? null : project.getCode(), item.getWorkOrderId(), order == null ? null : order.getCode(), item.getServiceType(), item.getDescription(), item.getAmount(), item.getPlannedDate(), item.getStatus(), item.getApprovalRequestId(), item.getAcceptanceNote()); }
   private TravelResponse toTravel(TravelApplication item, Project project) { return new TravelResponse(item.getId(), item.getCode(), item.getApplicantId(), item.getApplicantName(), item.getDepartmentName(), item.getProjectId(), project == null ? null : project.getCode(), item.getDestination(), item.getPurpose(), item.getTransportType(), item.getStartDate(), item.getEndDate(), item.getTravelDays(), item.getEstimatedAmount(), item.getCompanionNames(), item.getStatus(), item.getApprovalRequestId(), item.getCreatedAt()); }
   private SealResponse toSeal(SealApplication item) {

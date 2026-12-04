@@ -1881,3 +1881,64 @@ export function convertCentralPlanItem(
     url: `/procurement/central-plans/${planId}/items/${itemId}/convert${query ? `?${query}` : ""}`,
   });
 }
+
+export type PurchaseAccrualRow = {
+  receiptId: string;
+  receiptCode: string;
+  orderId: string;
+  orderCode: string;
+  supplierId: string;
+  partId: string;
+  qualifiedQty: number;
+  accrualQty: number;
+  grossAmount: number;
+  netAmount: number;
+  status: string;
+  accrualId?: string;
+  voucherId?: string;
+};
+
+export type PurchaseAccrualSummary = {
+  period: string;
+  created: number;
+  skipped: number;
+  reversed: number;
+  amount: number;
+};
+
+export function listPurchaseAccruals(year: number, month: number) {
+  return request<PurchaseAccrualRow[]>({
+    method: "GET",
+    url: "/procurement/accruals",
+    params: { year, month },
+  });
+}
+
+export function postPurchaseAccruals(year: number, month: number) {
+  return request<PurchaseAccrualSummary>({
+    method: "POST",
+    url: "/procurement/accruals/post",
+    data: { year, month },
+  });
+}
+
+export function reversePurchaseAccruals(year: number, month: number) {
+  return request<PurchaseAccrualSummary>({
+    method: "POST",
+    url: "/procurement/accruals/reverse",
+    data: { year, month },
+  });
+}
+
+export type SupplierMergeResult = {
+  sourceId: string;
+  targetId: string;
+  tables: { table: string; rows: number }[];
+};
+
+export function mergeSupplier(sourceId: string, targetId: string) {
+  return request<SupplierMergeResult>({
+    method: "POST",
+    url: `/procurement/suppliers/${sourceId}/merge-into/${targetId}`,
+  });
+}

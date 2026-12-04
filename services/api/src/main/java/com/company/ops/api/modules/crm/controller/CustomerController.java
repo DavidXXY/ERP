@@ -3,6 +3,8 @@ package com.company.ops.api.modules.crm.controller;
 import com.company.ops.api.common.api.ApiResponse;
 import com.company.ops.api.modules.crm.dto.CreateCustomerRequest;
 import com.company.ops.api.modules.crm.dto.CustomerDetailResponse;
+import com.company.ops.api.modules.crm.dto.CustomerDuplicateResponse;
+import com.company.ops.api.modules.crm.dto.MergeResultResponse;
 import com.company.ops.api.modules.crm.dto.CustomerSummaryResponse;
 import com.company.ops.api.modules.crm.dto.TransferCustomerOwnerRequest;
 import com.company.ops.api.modules.crm.dto.UpdateCustomerRequest;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -41,6 +44,13 @@ public class CustomerController {
     return ApiResponse.ok(customerService.listCustomers());
   }
 
+  @GetMapping("/duplicates")
+  @PreAuthorize("hasAuthority('crm:customer:view')")
+  public ApiResponse<List<CustomerDuplicateResponse>> duplicates(
+      @RequestParam String name, @RequestParam(required = false) UUID excludeId) {
+    return ApiResponse.ok(customerService.duplicates(name, excludeId));
+  }
+
   @GetMapping("/{id}")
   @PreAuthorize("hasAuthority('crm:customer:view')")
   public ApiResponse<CustomerDetailResponse> getCustomer(@PathVariable UUID id) {
@@ -52,6 +62,13 @@ public class CustomerController {
   @PreAuthorize("hasAuthority('crm:customer:create')")
   public ApiResponse<CustomerDetailResponse> createCustomer(@Valid @RequestBody CreateCustomerRequest request) {
     return ApiResponse.ok(customerService.createCustomer(request));
+  }
+
+  @PostMapping("/{id}/merge-into/{targetId}")
+  @PreAuthorize("hasAuthority('crm:customer:update')")
+  public ApiResponse<MergeResultResponse> mergeCustomer(
+      @PathVariable UUID id, @PathVariable UUID targetId) {
+    return ApiResponse.ok(customerService.mergeCustomer(id, targetId));
   }
 
   @PutMapping("/{id}")

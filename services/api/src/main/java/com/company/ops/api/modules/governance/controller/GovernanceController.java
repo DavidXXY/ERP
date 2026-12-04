@@ -131,4 +131,12 @@ public class GovernanceController {
   public ApiResponse<BankLineResponse> unreconcile(@PathVariable UUID id, @RequestParam String reason) {
     return ApiResponse.ok(service.unreconcile(id, reason));
   }
+
+  @PostMapping("/bank-lines/auto-match")
+  @PreAuthorize("hasAuthority('governance:bank:reconcile')")
+  public ApiResponse<BankAutoMatchResponse> autoMatch(
+      @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+      @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to) {
+    return ApiResponse.ok(service.autoMatch(from, to));
+  }
 }

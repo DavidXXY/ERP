@@ -22,6 +22,8 @@ public class ExpenseClaimLine extends BaseEntity {
   @Column(name = "invoice_file_name", length = 240) private String invoiceFileName;
   @Column(name = "invoice_content_type", length = 120) private String invoiceContentType;
   @Column(name = "invoice_size_bytes") private Long invoiceSizeBytes;
+  @Column(name = "tax_rate", precision = 5, scale = 2) private BigDecimal taxRate;
+  @Column(name = "tax_amount", precision = 14, scale = 2) private BigDecimal taxAmount = BigDecimal.ZERO;
 
   public UUID getExpenseId() { return expenseId; } public void setExpenseId(UUID v) { expenseId = v; }
   public Integer getLineNo() { return lineNo; } public void setLineNo(Integer v) { lineNo = v; }
@@ -32,4 +34,6 @@ public class ExpenseClaimLine extends BaseEntity {
   public String getInvoiceFileName() { return invoiceFileName; } public void setInvoiceFileName(String v) { invoiceFileName = v; }
   public String getInvoiceContentType() { return invoiceContentType; } public void setInvoiceContentType(String v) { invoiceContentType = v; }
   public Long getInvoiceSizeBytes() { return invoiceSizeBytes; } public void setInvoiceSizeBytes(Long v) { invoiceSizeBytes = v; }
+  public BigDecimal getTaxRate() { return taxRate; } public void setTaxRate(BigDecimal v) { taxRate = v; }
+  public BigDecimal getTaxAmount() { return taxAmount; } public void setTaxAmount(BigDecimal v) { taxAmount = v; }
 }

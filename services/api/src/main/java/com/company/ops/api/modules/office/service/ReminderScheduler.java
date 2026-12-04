@@ -4,6 +4,7 @@ import com.company.ops.api.modules.crm.domain.ContractStatus;
 import com.company.ops.api.modules.crm.domain.ReceivableStatus;
 import com.company.ops.api.modules.crm.repository.ReceivableRepository;
 import com.company.ops.api.modules.crm.repository.ServiceContractRepository;
+import com.company.ops.api.modules.finance.repository.ContractMilestoneRepository;
 import com.company.ops.api.modules.inventory.repository.InventoryPartRepository;
 import com.company.ops.api.modules.maintenance.domain.EquipmentStatus;
 import com.company.ops.api.modules.project.domain.ProjectApprovalStatus;
@@ -31,7 +32,8 @@ public class ReminderScheduler {
   private final ServiceContractRepository contracts; private final ReceivableRepository receivables;
   private final InventoryPartRepository parts; private final SystemNotificationRepository notifications; private final OfficeService officeService;
   private final ProjectRepository projects;
-  public ReminderScheduler(EquipmentAssetRepository equipment,EmployeeCertificateRepository certificates,ServiceContractRepository contracts,ReceivableRepository receivables,InventoryPartRepository parts,SystemNotificationRepository notifications,OfficeService officeService,ProjectRepository projects){this.equipment=equipment;this.certificates=certificates;this.contracts=contracts;this.receivables=receivables;this.parts=parts;this.notifications=notifications;this.officeService=officeService;this.projects=projects;}
+  private final ContractMilestoneRepository milestones;
+  public ReminderScheduler(EquipmentAssetRepository equipment,EmployeeCertificateRepository certificates,ServiceContractRepository contracts,ReceivableRepository receivables,InventoryPartRepository parts,SystemNotificationRepository notifications,OfficeService officeService,ProjectRepository projects,ContractMilestoneRepository milestones){this.equipment=equipment;this.certificates=certificates;this.contracts=contracts;this.receivables=receivables;this.parts=parts;this.notifications=notifications;this.officeService=officeService;this.projects=projects;this.milestones=milestones;}
   @Scheduled(cron="${ops.sla.cron:0 */10 * * * *}") @Transactional
   @SchedulerLock(name = "approvalSlaScan", lockAtLeastFor = "PT30S", lockAtMostFor = "PT5M")
   public void scanApprovalSla(){ officeService.scanApprovalSla(); }
@@ -52,6 +54,9 @@ public class ReminderScheduler {
     }
     var resolved=existing.stream().filter(key->key.startsWith("LOW_STOCK:")&&!activeLowStock.contains(key)).toList();
     if(!resolved.isEmpty())notifications.deleteByDedupKeyIn(resolved);
+    for(var item:milestones.findByStatusAndPlannedDateLessThanEqualOrderByPlannedDateAsc("PENDING",today.plusDays(7))){
+      count+=create(existing,"CONTRACT_MILESTONE_DUE:"+item.getId()+":"+item.getPlannedDate(),"FINANCE","合同收款节点到期",item.getName()+" · 计划 "+item.getPlannedDate()+" · 金额 "+item.getAmount(),"CONTRACT_MILESTONE",item.getId());
+    }
     for(var item:projects.findByPlannedEndDateBetweenOrderByPlannedEndDateAsc(today,today.plusDays(30))){
       if(item.getExecutionStatus()==ProjectExecutionStatus.CLOSED||item.getExecutionStatus()==ProjectExecutionStatus.CANCELLED)continue;
       count+=create(existing,"PROJECT_PLANNED_END:"+item.getId()+":"+item.getPlannedEndDate(),"PROJECT","项目计划结束日期临近",item.getCode()+" · "+item.getName()+" · 计划结束 "+item.getPlannedEndDate(),"PROJECT",item.getId());

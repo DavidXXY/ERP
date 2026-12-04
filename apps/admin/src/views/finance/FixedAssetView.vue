@@ -34,6 +34,77 @@
       </a-table>
     </a-card>
 
+    <a-card>
+      <template #title>处置审批</template>
+      <a-table
+        :columns="disposalColumns"
+        :data-source="disposals"
+        :loading="loading"
+        :pagination="{ pageSize: 5 }"
+        :row-key="(r: FixedAssetDisposal) => r.id"
+        size="small"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'asset'">{{
+            assetName(record.assetId)
+          }}</template>
+          <template v-else-if="column.key === 'status'">
+            <a-tag :color="disposalColor(record.status)">{{
+              disposalText(record.status)
+            }}</a-tag>
+          </template>
+          <template v-else-if="column.key === 'actions'">
+            <a-space v-if="record.status === 'PENDING_APPROVAL'">
+              <a-button
+                size="small"
+                type="primary"
+                @click="decide(record, 'APPROVED')"
+                >通过</a-button
+              >
+              <a-button size="small" danger @click="decide(record, 'REJECTED')"
+                >驳回</a-button
+              >
+            </a-space>
+          </template>
+        </template>
+      </a-table>
+    </a-card>
+
+    <a-modal
+      v-model:open="disposeReviewOpen"
+      title="处置审批"
+      :confirm-loading="deciding"
+    >
+      <a-alert
+        type="info"
+        show-icon
+        message="审批通过后资产状态置为已处置，并过账 1601/1602/1002/6711。"
+        style="margin-bottom: 12px"
+      />
+      <a-textarea
+        v-model:value="disposeComment"
+        :rows="3"
+        placeholder="审批意见"
+      />
+      <template #footer>
+        <a-space>
+          <a-button @click="disposeReviewOpen = false">取消</a-button>
+          <a-button
+            danger
+            :loading="deciding"
+            @click="submitDisposeDecision('REJECTED')"
+            >驳回</a-button
+          >
+          <a-button
+            type="primary"
+            :loading="deciding"
+            @click="submitDisposeDecision('APPROVED')"
+            >通过</a-button
+          >
+        </a-space>
+      </template>
+    </a-modal>
+
     <a-modal
       v-model:open="createOpen"
       title="新建固定资产"
@@ -199,6 +270,9 @@ import { message } from "ant-design-vue";
 import ReloadOutlined from "@ant-design/icons-vue/ReloadOutlined";
 import {
   listFixedAssets,
+  listFixedAssetDisposals,
+  decideFixedAssetDisposal,
+  type FixedAssetDisposal,
   createFixedAsset,
   runDepreciation,
   transferFixedAsset,
@@ -208,6 +282,75 @@ import {
 import { errorText } from "@/utils/error";
 
 const loading = ref(false);
+const disposals = ref<FixedAssetDisposal[]>([]);
+const disposeReviewOpen = ref(false);
+const disposeTarget = ref<FixedAssetDisposal>();
+const disposeComment = ref("");
+const deciding = ref(false);
+
+const disposalColumns = [
+  { title: "单号", dataIndex: "code", width: 150 },
+  { title: "资产", key: "asset" },
+  { title: "处置日期", dataIndex: "disposalDate", width: 120 },
+  { title: "净残值", dataIndex: "netBookValue", width: 110 },
+  { title: "损益", dataIndex: "gainLoss", width: 110 },
+  { title: "申请人", dataIndex: "applicant", width: 110 },
+  { title: "状态", key: "status", width: 100 },
+  { title: "操作", key: "actions", width: 130 },
+];
+
+function assetName(id: string) {
+  return assets.value.find((a) => a.id === id)?.name || id;
+}
+
+function disposalText(status: string) {
+  return (
+    {
+      PENDING_APPROVAL: "待审批",
+      APPROVED: "已通过",
+      REJECTED: "已驳回",
+      POSTED: "已过账",
+    }[status] || status
+  );
+}
+
+function disposalColor(status: string) {
+  return (
+    {
+      PENDING_APPROVAL: "blue",
+      APPROVED: "green",
+      REJECTED: "red",
+      POSTED: "green",
+    }[status] || "default"
+  );
+}
+
+function decide(record: FixedAssetDisposal, decision: "APPROVED" | "REJECTED") {
+  disposeTarget.value = record;
+  disposeComment.value = "";
+  disposeDecision.value = decision;
+  disposeReviewOpen.value = true;
+}
+
+const disposeDecision = ref<"APPROVED" | "REJECTED">("APPROVED");
+
+async function submitDisposeDecision(decision: "APPROVED" | "REJECTED") {
+  if (!disposeTarget.value) return;
+  deciding.value = true;
+  try {
+    await decideFixedAssetDisposal(disposeTarget.value.id, {
+      decision,
+      comment: disposeComment.value.trim() || undefined,
+    });
+    message.success(decision === "APPROVED" ? "处置已通过并过账" : "已驳回");
+    disposeReviewOpen.value = false;
+    await loadData();
+  } catch (e) {
+    message.error(errorText(e, "审批失败"));
+  } finally {
+    deciding.value = false;
+  }
+}
 const submitting = ref(false);
 const assets = ref<FixedAsset[]>([]);
 const createOpen = ref(false);
@@ -257,6 +400,7 @@ async function loadData() {
   loading.value = true;
   try {
     assets.value = await listFixedAssets();
+    disposals.value = await listFixedAssetDisposals();
   } catch (e) {
     message.error(errorText(e, "加载失败"));
   } finally {
@@ -362,7 +506,7 @@ async function submitDispose() {
   submitting.value = true;
   try {
     await disposeFixedAsset({ assetId: currentAsset.value.id, ...disposeForm });
-    message.success("报废已过账");
+    message.success("报废申请已提交审批");
     disposeOpen.value = false;
     await loadData();
   } catch (e) {

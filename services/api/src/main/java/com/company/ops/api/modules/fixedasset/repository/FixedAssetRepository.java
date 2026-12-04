@@ -22,9 +22,10 @@ public interface FixedAssetRepository extends JpaRepository<FixedAsset, UUID> {
 
   @Query("select a from FixedAsset a where a.status in :statuses "
       + "and (a.lastDepreciatedPeriod is null or a.lastDepreciatedPeriod < :period) "
+      + "and a.acquisitionDate < :periodStart "
       + "order by a.createdAt asc")
   List<FixedAsset> findDepreciableAssets(@Param("statuses") List<String> statuses,
-      @Param("period") String period);
+      @Param("period") String period, @Param("periodStart") java.time.LocalDate periodStart);
 
   List<FixedAsset> findByStatusInOrderByCreatedAtAsc(List<String> statuses);
 }

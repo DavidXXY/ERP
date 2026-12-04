@@ -14,6 +14,7 @@ public interface BankStatementLineRepository extends JpaRepository<BankStatement
   List<BankStatementLine> findAllByOrderByTransactionDateDescCreatedAtDesc();
   Page<BankStatementLine> findAllByOrderByTransactionDateDescCreatedAtDesc(Pageable pageable);
   Page<BankStatementLine> findByReconciliationStatusOrderByTransactionDateDescCreatedAtDesc(ReconciliationStatus status, Pageable pageable);
+  List<BankStatementLine> findByTransactionDateBetween(LocalDate from, LocalDate to);
   Optional<BankStatementLine> findByAccountNoMaskedAndBankReference(String accountNoMasked, String bankReference);
   boolean existsByMatchedBizTypeAndMatchedBizIdAndReconciliationStatus(String type, UUID id, ReconciliationStatus status);
   long countByReconciliationStatusNotAndTransactionDateLessThanEqual(ReconciliationStatus status, LocalDate date);

@@ -67,7 +67,9 @@ public final class OfficeDtos {
                                          @NotBlank @Size(max=500) String description,
                                          @Size(max=240) String invoiceFileName,
                                          @Size(max=120) String invoiceContentType,
-                                         Long invoiceSizeBytes) {}
+                                         Long invoiceSizeBytes,
+                                         @DecimalMin("0") BigDecimal taxRate,
+                                         @DecimalMin("0") BigDecimal taxAmount) {}
   public record CreateExpenseRequest(// auto-gen
     String code, UUID claimantId,
                                      @NotBlank @Size(max=80) String claimantName, UUID projectId, UUID workOrderId,
@@ -76,7 +78,8 @@ public final class OfficeDtos {
                                      @Valid List<CreateExpenseLineRequest> lines) {}
   public record ExpenseLineResponse(UUID id, Integer lineNo, ExpenseType expenseType, BigDecimal amount,
                                     LocalDate expenseDate, String description, String invoiceFileName,
-                                    String invoiceContentType, Long invoiceSizeBytes) {}
+                                    String invoiceContentType, Long invoiceSizeBytes,
+                                    BigDecimal taxRate, BigDecimal taxAmount) {}
   public record ExpenseResponse(UUID id, String code, UUID claimantId, String claimantName, UUID projectId,
                                 String projectCode, UUID workOrderId, String workOrderCode, ExpenseType expenseType,
                                 BigDecimal amount, LocalDate expenseDate, String description, ExpenseStatus status,

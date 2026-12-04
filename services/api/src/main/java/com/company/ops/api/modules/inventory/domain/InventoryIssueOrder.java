@@ -32,9 +32,20 @@ public class InventoryIssueOrder extends BaseEntity {
   @Column(name = "total_amount", nullable = false, precision = 14, scale = 2)
   private BigDecimal totalAmount = BigDecimal.ZERO;
 
+  @Column(name = "warehouse_id")
+  private UUID warehouseId;
+
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 32)
   private InventoryIssueStatus status = InventoryIssueStatus.POSTED;
+
+  public UUID getWarehouseId() {
+    return warehouseId;
+  }
+
+  public void setWarehouseId(UUID warehouseId) {
+    this.warehouseId = warehouseId;
+  }
 
   public String getCode() {
     return code;

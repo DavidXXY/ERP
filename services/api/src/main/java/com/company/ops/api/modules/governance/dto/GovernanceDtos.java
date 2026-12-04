@@ -93,6 +93,7 @@ public final class GovernanceDtos {
       @Size(max = 500) String summary) {}
   public record ImportBankStatementRequest(@NotEmpty @Size(max = 2000) List<@Valid ImportBankLine> lines) {}
   public record BankImportResponse(int imported, int duplicates, int suggested) {}
+  public record BankAutoMatchResponse(int confirmed, int ambiguous, int scanned) {}
   public record ReconcileBankLineRequest(
       @NotBlank @Size(max = 60) String businessType,
       @NotNull UUID businessId,

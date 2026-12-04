@@ -29,8 +29,15 @@ public final class StocktakeDtos {
       BigDecimal difference, BigDecimal unitCost, String remark
   ) {}
 
+  public record ReviewStocktakeRequest(
+      @jakarta.validation.constraints.NotBlank String decision,
+      @Size(max = 500) String comment
+  ) {}
+
   public record StocktakeResponse(
       UUID id, String code, LocalDate countDate, String status, String remark,
-      List<StocktakeLineResponse> lines
+      List<StocktakeLineResponse> lines, String countedBy, java.time.OffsetDateTime countedAt,
+      String reviewedBy, java.time.OffsetDateTime reviewedAt, String reviewComment,
+      BigDecimal differenceValue, boolean requiresReview
   ) {}
 }

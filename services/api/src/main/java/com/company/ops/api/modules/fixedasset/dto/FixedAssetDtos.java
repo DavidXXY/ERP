@@ -71,10 +71,15 @@ public final class FixedAssetDtos {
       String fromCustodian, String toCustodian, LocalDate transferDate, String remark,
       OffsetDateTime createdAt) {}
 
+  public record DecideDisposalRequest(
+      @jakarta.validation.constraints.NotBlank String decision,
+      @Size(max = 500) String comment) {}
+
   public record DisposalResponse(
       UUID id, String code, UUID assetId, LocalDate disposalDate, String method,
       BigDecimal proceeds, BigDecimal netBookValue, BigDecimal gainLoss, String remark,
-      OffsetDateTime createdAt) {}
+      OffsetDateTime createdAt, String status, String applicant, String approvedBy,
+      OffsetDateTime approvedAt, String approvalComment) {}
 
   public record CountResponse(
       UUID id, String code, LocalDate countDate, String status, String remark,

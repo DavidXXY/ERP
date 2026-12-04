@@ -37,6 +37,20 @@ public class PayrollRun extends BaseEntity {
   @Column(nullable = false, length = 16)
   private String status = "DRAFT";
 
+  @Column(name = "reviewed_by", length = 80) private String reviewedBy;
+  @Column(name = "reviewed_at") private java.time.OffsetDateTime reviewedAt;
+  @Column(name = "review_comment", length = 500) private String reviewComment;
+  @Column(name = "paid_at") private java.time.OffsetDateTime paidAt;
+
+  public String getReviewedBy() { return reviewedBy; }
+  public void setReviewedBy(String value) { reviewedBy = value; }
+  public java.time.OffsetDateTime getReviewedAt() { return reviewedAt; }
+  public void setReviewedAt(java.time.OffsetDateTime value) { reviewedAt = value; }
+  public String getReviewComment() { return reviewComment; }
+  public void setReviewComment(String value) { reviewComment = value; }
+  public java.time.OffsetDateTime getPaidAt() { return paidAt; }
+  public void setPaidAt(java.time.OffsetDateTime value) { paidAt = value; }
+
   public String getCode() {
     return code;
   }

@@ -241,6 +241,12 @@ const rootRoutes: RouteRecordRaw[] = [
     meta: { title: "采购发票", permission: "procurement:payable:view" },
   },
   {
+    path: "procurement/accruals",
+    name: "procurement-accruals",
+    component: () => import("@/views/procurement/ProcurementAccrualsView.vue"),
+    meta: { title: "采购暂估", permission: "procurement:payable:view" },
+  },
+  {
     path: "procurement/costs",
     redirect: "/projects/costs",
   },
@@ -354,6 +360,12 @@ const rootRoutes: RouteRecordRaw[] = [
     name: "inventory-movements",
     component: () => import("@/views/inventory/StockMovementsView.vue"),
     meta: { title: "库存移动", permission: "inventory:view" },
+  },
+  {
+    path: "inventory/warehouses",
+    name: "inventory-warehouses",
+    component: () => import("@/views/inventory/WarehousesView.vue"),
+    meta: { title: "仓库与库位", permission: "inventory:view" },
   },
   {
     path: "inventory/stocktakes",
@@ -691,6 +703,12 @@ const rootRoutes: RouteRecordRaw[] = [
     name: "finance-tax-ledger",
     component: () => import("@/views/finance/TaxLedgerView.vue"),
     meta: { title: "税务台账", permission: "finance:tax:view" },
+  },
+  {
+    path: "finance/budgets",
+    name: "finance-budgets",
+    component: () => import("@/views/finance/BudgetView.vue"),
+    meta: { title: "预算控制", permission: "finance:operations:view" },
   },
   {
     path: "finance/operations",

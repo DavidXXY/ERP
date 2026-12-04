@@ -22,6 +22,8 @@ import com.company.ops.api.modules.procurement.dto.ProcurementCostAllocationResp
 import com.company.ops.api.modules.procurement.dto.ProcurementCostTargetOptionsResponse;
 import com.company.ops.api.modules.procurement.dto.ProcurementMatchingResponse;
 import com.company.ops.api.modules.procurement.dto.ProcurementPayableResponse;
+import com.company.ops.api.modules.procurement.dto.PurchaseAccrualDtos.AccrualSummary;
+import com.company.ops.api.modules.procurement.dto.PurchaseAccrualDtos.AccrualView;
 import com.company.ops.api.modules.procurement.dto.PurchaseOrderResponse;
 import com.company.ops.api.modules.procurement.dto.PurchaseRequestResponse;
 import com.company.ops.api.modules.procurement.dto.ReceivePurchaseOrderRequest;
@@ -33,8 +35,11 @@ import com.company.ops.api.modules.procurement.domain.PayableStatus;
 import com.company.ops.api.modules.procurement.domain.ProcurementCostType;
 import com.company.ops.api.modules.procurement.domain.PurchaseOrderStatus;
 import com.company.ops.api.modules.procurement.dto.ProcurementControlDtos;
+import com.company.ops.api.modules.procurement.dto.MergeSupplierResult;
+import com.company.ops.api.modules.procurement.dto.SupplierDuplicateResponse;
 import com.company.ops.api.modules.procurement.dto.SupplierResponse;
 import com.company.ops.api.modules.procurement.service.ProcurementService;
+import com.company.ops.api.modules.procurement.service.PurchaseAccrualService;
 import com.company.ops.api.modules.procurement.service.ProcurementOrderDocumentService;
 import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
@@ -71,17 +76,47 @@ public class ProcurementController {
   private final ProcurementOrderDocumentService orderDocumentService;
   private final ProcurementChangeService changeService;
   private final ProcurementExportService exportService;
+  private final PurchaseAccrualService purchaseAccrualService;
 
   public ProcurementController(
       ProcurementService procurementService,
       ProcurementOrderDocumentService orderDocumentService,
       ProcurementChangeService changeService,
-      ProcurementExportService exportService
+      ProcurementExportService exportService,
+      PurchaseAccrualService purchaseAccrualService
   ) {
     this.procurementService = procurementService;
     this.orderDocumentService = orderDocumentService;
     this.changeService = changeService;
     this.exportService = exportService;
+    this.purchaseAccrualService = purchaseAccrualService;
+  }
+
+  @GetMapping("/accruals")
+  @PreAuthorize("hasAuthority('procurement:payable:view')")
+  public ApiResponse<List<AccrualView>> listAccruals(
+      @RequestParam int year,
+      @RequestParam int month
+  ) {
+    return ApiResponse.ok(purchaseAccrualService.preview(year, month));
+  }
+
+  @PostMapping("/accruals/post")
+  @PreAuthorize("hasAuthority('finance:operations:manage')")
+  public ApiResponse<AccrualSummary> postAccruals(
+      @RequestParam int year,
+      @RequestParam int month
+  ) {
+    return ApiResponse.ok(purchaseAccrualService.post(year, month));
+  }
+
+  @PostMapping("/accruals/reverse")
+  @PreAuthorize("hasAuthority('finance:operations:manage')")
+  public ApiResponse<AccrualSummary> reverseAccruals(
+      @RequestParam int year,
+      @RequestParam int month
+  ) {
+    return ApiResponse.ok(purchaseAccrualService.reverse(year, month));
   }
 
   @GetMapping("/suppliers")
@@ -92,11 +127,27 @@ public class ProcurementController {
     return ApiResponse.ok(PageResponse.from(procurementService.listSuppliers(pageable)));
   }
 
+  @GetMapping("/suppliers/duplicates")
+  @PreAuthorize("hasAuthority('procurement:view')")
+  public ApiResponse<List<SupplierDuplicateResponse>> supplierDuplicates(
+      @RequestParam(required = false) String name,
+      @RequestParam(required = false) String creditCode,
+      @RequestParam(required = false) UUID excludeId) {
+    return ApiResponse.ok(procurementService.supplierDuplicates(name, creditCode, excludeId));
+  }
+
   @PostMapping("/suppliers")
   @ResponseStatus(HttpStatus.CREATED)
   @PreAuthorize("hasAuthority('procurement:supplier:create')")
   public ApiResponse<SupplierResponse> createSupplier(@Valid @RequestBody CreateSupplierRequest request) {
     return ApiResponse.ok(procurementService.createSupplier(request));
+  }
+
+  @PostMapping("/suppliers/{id}/merge-into/{targetId}")
+  @PreAuthorize("hasAuthority('procurement:supplier:create')")
+  public ApiResponse<MergeSupplierResult> mergeSupplier(
+      @PathVariable UUID id, @PathVariable UUID targetId) {
+    return ApiResponse.ok(procurementService.mergeSupplier(id, targetId));
   }
 
   @PutMapping("/suppliers/{id}")

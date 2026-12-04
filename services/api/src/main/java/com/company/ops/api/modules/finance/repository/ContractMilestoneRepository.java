@@ -13,6 +13,9 @@ import org.springframework.data.repository.query.Param;
 public interface ContractMilestoneRepository extends JpaRepository<ContractMilestone, UUID> {
   List<ContractMilestone> findByContractIdOrderByCreatedAtAsc(UUID contractId);
 
+  List<ContractMilestone> findByStatusAndPlannedDateLessThanEqualOrderByPlannedDateAsc(
+      String status, java.time.LocalDate date);
+
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select m from ContractMilestone m where m.id = :id")
   Optional<ContractMilestone> findByIdForUpdate(@Param("id") UUID id);

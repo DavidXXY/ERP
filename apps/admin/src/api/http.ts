@@ -28,6 +28,13 @@ http.interceptors.request.use((config) => {
   if (token && !isLoginRequest) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  const method = (config.method || "get").toLowerCase();
+  if (
+    ["post", "put", "patch", "delete"].includes(method) &&
+    !config.headers["X-Idempotency-Key"]
+  ) {
+    config.headers["X-Idempotency-Key"] = crypto.randomUUID();
+  }
   return config;
 });
 

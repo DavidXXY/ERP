@@ -185,7 +185,7 @@
           </div>
           <div class="win-rate">
             整体赢单率：
-            <strong :style="{ color: winRate >= 50 ? '#52c41a' : '#ff4d4f' }"
+            <strong :style="{ color: winRate >= 50 ? '#2e7d55' : '#b04437' }"
               >{{ winRate }}%</strong
             >
             （赢单 {{ winCount }} / 已完结 {{ winCount + lostCount }}）
@@ -219,7 +219,7 @@
               type="circle"
               :percent="detailComplete ? healthScore : 0"
               :width="74"
-              :stroke-color="healthScore >= 80 ? '#237804' : '#faad14'"
+              :stroke-color="healthScore >= 80 ? '#23684a' : '#b27a1f'"
             />
           </div>
           <div class="action-list">
@@ -451,13 +451,13 @@ const winCount = ref(0);
 const lostCount = ref(0);
 
 const stageColors: Record<string, string> = {
-  LEAD: "#1890ff",
-  QUALIFIED: "#52c41a",
-  SOLUTION: "#13c2c2",
-  QUOTATION: "#faad14",
-  NEGOTIATION: "#f5222d",
-  WON: "#52c41a",
-  LOST: "#8c8c8c",
+  LEAD: "#17685c",
+  QUALIFIED: "#2e7d55",
+  SOLUTION: "#2f7d78",
+  QUOTATION: "#b27a1f",
+  NEGOTIATION: "#b04437",
+  WON: "#2e7d55",
+  LOST: "#8a9692",
 };
 const stageLabels: Record<string, string> = {
   LEAD: "初步接触",
@@ -617,28 +617,28 @@ const dashboardMetrics = computed(() =>
           value: formatMoney(biSummary.contractRevenue),
           suffix: "",
           sub: `累计回款（含税，元）${formatMoney(biSummary.receivedAmount)}`,
-          color: "#237804",
+          color: "#23684a",
         },
         {
           label: "净现金流（元，税价随来源单据）",
           value: formatMoney(biSummary.netCashFlow),
           suffix: "",
           sub: `待收（含税，元）${formatMoney(biSummary.receivableOutstanding)} / 待付（含税，元）${formatMoney(biSummary.payableOutstanding)}`,
-          color: biSummary.netCashFlow < 0 ? "#ff4d4f" : "#237804",
+          color: biSummary.netCashFlow < 0 ? "#b04437" : "#23684a",
         },
         {
           label: "在建项目",
           value: biSummary.activeProjects,
           suffix: "个",
           sub: `项目成本（含税，元）${formatMoney(biSummary.projectCost)}`,
-          color: "#1890ff",
+          color: "#17685c",
         },
         {
           label: "高优先风险",
           value: riskScore.value,
           suffix: "项",
           sub: `低库存 ${biSummary.lowStockParts} / 续约 ${biSummary.renewalRisks}`,
-          color: riskScore.value > 0 ? "#ff4d4f" : "#52c41a",
+          color: riskScore.value > 0 ? "#b04437" : "#2e7d55",
         },
       ]
     : [
@@ -647,28 +647,28 @@ const dashboardMetrics = computed(() =>
           value: stats.customerCount,
           suffix: "家",
           sub: `${stats.newCustomerMonth} 家本月新增`,
-          color: "#262626",
+          color: "#172523",
         },
         {
           label: "进行中商机",
           value: stats.activeOpportunityCount,
           suffix: "个",
           sub: `预计金额（含税，元）${formatMoney(stats.pipelineAmount)}`,
-          color: "#1890ff",
+          color: "#17685c",
         },
         {
           label: "本月签约",
           value: stats.monthContractCount,
           suffix: "份",
           sub: `签约金额（含税，元）${formatMoney(stats.monthContractAmount)}`,
-          color: stats.monthContractCount > 0 ? "#52c41a" : "#8c8c8c",
+          color: stats.monthContractCount > 0 ? "#2e7d55" : "#8a9692",
         },
         {
           label: "CRM逾期应收",
           value: stats.overdueCount,
           suffix: "笔",
           sub: `未收回（含税，元）${formatMoney(stats.overdueAmount)}`,
-          color: stats.overdueCount > 0 ? "#ff4d4f" : "#52c41a",
+          color: stats.overdueCount > 0 ? "#b04437" : "#2e7d55",
         },
       ],
 );
@@ -886,7 +886,7 @@ const closureLoops = computed(() => [
         : "数据受限",
     percent:
       stats.overdueCount > 0 ? Math.max(8, 100 - stats.overdueCount * 12) : 100,
-    stroke: stats.overdueCount > 0 ? "#ff4d4f" : "#52c41a",
+    stroke: stats.overdueCount > 0 ? "#b04437" : "#2e7d55",
     tone: stats.overdueCount > 0 ? "danger" : "good",
     link: "/finance/receivables",
   },
@@ -911,7 +911,7 @@ const closureLoops = computed(() => [
           ),
         )
       : 100,
-    stroke: projectRiskItems.value.length > 0 ? "#faad14" : "#52c41a",
+    stroke: projectRiskItems.value.length > 0 ? "#b27a1f" : "#2e7d55",
     tone: projectRiskItems.value.length > 0 ? "warn" : "good",
     link: "/projects/list",
   },
@@ -937,7 +937,7 @@ const closureLoops = computed(() => [
           ),
         )
       : 100,
-    stroke: procurementRiskItems.value.length > 0 ? "#fa8c16" : "#52c41a",
+    stroke: procurementRiskItems.value.length > 0 ? "#b27a1f" : "#2e7d55",
     tone: procurementRiskItems.value.length > 0 ? "warn" : "good",
     link: "/procurement/p2p",
   },
@@ -963,7 +963,7 @@ const closureLoops = computed(() => [
           ),
         )
       : 100,
-    stroke: urgentReplenishmentItems.value.length > 0 ? "#faad14" : "#52c41a",
+    stroke: urgentReplenishmentItems.value.length > 0 ? "#b27a1f" : "#2e7d55",
     tone: urgentReplenishmentItems.value.length > 0 ? "warn" : "good",
     link: "/inventory/analytics",
   },
@@ -1152,7 +1152,7 @@ async function loadData() {
         count: stageCounts[s],
         amount: stageAmounts[s] || 0,
         percent: Math.round(((stageCounts[s] || 0) / maxCount) * 100),
-        color: stageColors[s] || "#8c8c8c",
+        color: stageColors[s] || "#8a9692",
       }));
 
     // Monthly trend (past 6 months)
@@ -1311,6 +1311,8 @@ function daysSince(value?: string) {
 }
 .dash-header h2 {
   margin: 0;
+  font-size: 24px;
+  letter-spacing: -0.02em;
 }
 .dash-header .ant-btn {
   margin: 0;
@@ -1320,7 +1322,7 @@ function daysSince(value?: string) {
 }
 .metric-sub {
   font-size: 12px;
-  color: #8c8c8c;
+  color: #8a9692;
   margin-top: 2px;
 }
 .closure-panel {
@@ -1343,12 +1345,12 @@ function daysSince(value?: string) {
 }
 .closure-head span,
 .closure-score span {
-  color: #8c8c8c;
+  color: #8a9692;
   font-size: 12px;
   font-weight: 600;
 }
 .closure-head strong {
-  color: #1f1f1f;
+  color: #172523;
   font-size: 17px;
   line-height: 1.35;
 }
@@ -1359,7 +1361,7 @@ function daysSince(value?: string) {
   text-align: right;
 }
 .closure-score strong {
-  color: #237804;
+  color: #23684a;
   font-size: 28px;
   line-height: 1;
 }
@@ -1374,8 +1376,8 @@ function daysSince(value?: string) {
   width: 100%;
   min-height: 118px;
   padding: 14px;
-  border: 1px solid #edf0f5;
-  border-radius: 8px;
+  border: 1px solid #e5eae7;
+  border-radius: 6px;
   background: #fff;
   text-align: left;
   cursor: pointer;
@@ -1385,7 +1387,7 @@ function daysSince(value?: string) {
 }
 .closure-loop:hover,
 .closure-alert:hover {
-  border-color: #91caff;
+  border-color: #a9c7bf;
   box-shadow: 0 4px 14px rgba(22, 119, 255, 0.08);
 }
 .closure-loop span,
@@ -1397,7 +1399,7 @@ function daysSince(value?: string) {
 .closure-loop strong,
 .closure-alert strong {
   overflow: hidden;
-  color: #262626;
+  color: #172523;
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1405,7 +1407,7 @@ function daysSince(value?: string) {
 .closure-loop small,
 .closure-alert small {
   overflow: hidden;
-  color: #8c8c8c;
+  color: #8a9692;
   font-size: 12px;
   line-height: 1.4;
   text-overflow: ellipsis;
@@ -1413,17 +1415,17 @@ function daysSince(value?: string) {
 }
 .closure-loop em {
   align-self: end;
-  color: #237804;
+  color: #23684a;
   font-size: 22px;
   font-style: normal;
   font-weight: 700;
   line-height: 1;
 }
 .closure-loop em.warn {
-  color: #d48806;
+  color: #b27a1f;
 }
 .closure-loop em.danger {
-  color: #cf1322;
+  color: #b04437;
 }
 .closure-alerts {
   display: grid;
@@ -1438,9 +1440,9 @@ function daysSince(value?: string) {
   align-items: center;
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #f0f0f0;
-  border-radius: 8px;
-  background: #fbfbfb;
+  border: 1px solid #e5eae7;
+  border-radius: 6px;
+  background: #f7f9f7;
   text-align: left;
   cursor: pointer;
   transition:
@@ -1448,7 +1450,7 @@ function daysSince(value?: string) {
     box-shadow 0.2s;
 }
 .closure-alert em {
-  color: #595959;
+  color: #5f706c;
   font-size: 12px;
   font-style: normal;
   font-weight: 600;
@@ -1457,10 +1459,10 @@ function daysSince(value?: string) {
 .closure-empty {
   grid-column: 1 / -1;
   padding: 12px;
-  border: 1px dashed #d9f7be;
-  border-radius: 8px;
-  background: #fcfffa;
-  color: #389e0d;
+  border: 1px dashed #cfe0d5;
+  border-radius: 6px;
+  background: #f7fbf8;
+  color: #2e7d55;
   font-size: 13px;
   text-align: center;
 }
@@ -1480,29 +1482,29 @@ function daysSince(value?: string) {
   gap: 5px;
   min-width: 0;
   padding: 12px;
-  border: 1px solid #eef2f7;
-  border-radius: 8px;
+  border: 1px solid #e5eae7;
+  border-radius: 6px;
   background: #fff;
   cursor: pointer;
   text-align: left;
 }
 .pipeline-step:hover,
 .customer-risk-row:hover {
-  border-color: #91caff;
-  background: #f6faff;
+  border-color: #a9c7bf;
+  background: #f1f6f4;
 }
 .pipeline-step span {
-  color: #667085;
+  color: #5f706c;
   font-size: 12px;
 }
 .pipeline-step strong {
-  color: #101828;
+  color: #172523;
   font-size: 22px;
   line-height: 1;
 }
 .pipeline-step em {
   overflow: hidden;
-  color: #98a2b3;
+  color: #8a9692;
   font-size: 12px;
   font-style: normal;
   text-overflow: ellipsis;
@@ -1517,9 +1519,9 @@ function daysSince(value?: string) {
 .crm-insight-block {
   min-width: 0;
   padding: 12px;
-  border: 1px solid #eef2f7;
-  border-radius: 8px;
-  background: #fbfcfe;
+  border: 1px solid #e5eae7;
+  border-radius: 6px;
+  background: #f7f9f8;
 }
 .right-panel-head.compact {
   margin-bottom: 10px;
@@ -1537,13 +1539,13 @@ function daysSince(value?: string) {
 .forecast-row span,
 .forecast-row em {
   overflow: hidden;
-  color: #667085;
+  color: #5f706c;
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .forecast-row em {
-  color: #1f2937;
+  color: #172523;
   font-style: normal;
   text-align: right;
 }
@@ -1551,13 +1553,13 @@ function daysSince(value?: string) {
   height: 8px;
   overflow: hidden;
   border-radius: 999px;
-  background: #eef2f7;
+  background: #e5eae7;
 }
 .forecast-row i {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #1677ff;
+  background: #17685c;
 }
 .customer-risk-row {
   display: grid;
@@ -1567,7 +1569,7 @@ function daysSince(value?: string) {
   width: 100%;
   padding: 8px 0;
   border: 0;
-  border-bottom: 1px solid #eef2f7;
+  border-bottom: 1px solid #e5eae7;
   background: transparent;
   cursor: pointer;
   text-align: left;
@@ -1587,11 +1589,11 @@ function daysSince(value?: string) {
   white-space: nowrap;
 }
 .customer-risk-row strong {
-  color: #1f2937;
+  color: #172523;
   font-size: 13px;
 }
 .customer-risk-row small {
-  color: #8c8c8c;
+  color: #8a9692;
   font-size: 12px;
 }
 .funnel-chart {
@@ -1615,7 +1617,7 @@ function daysSince(value?: string) {
 .funnel-bar-wrap {
   flex: 1;
   height: 28px;
-  background: #f5f5f5;
+  background: #f3f5f3;
   border-radius: 4px;
   overflow: hidden;
 }
@@ -1643,7 +1645,7 @@ function daysSince(value?: string) {
   align-items: flex-start;
   gap: 10px;
   padding: 10px 0;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid #e5eae7;
   cursor: pointer;
 }
 .todo-item:last-child {
@@ -1659,7 +1661,7 @@ function daysSince(value?: string) {
 }
 .todo-meta {
   font-size: 12px;
-  color: #8c8c8c;
+  color: #8a9692;
   margin-top: 2px;
 }
 .trend-chart {
@@ -1675,7 +1677,7 @@ function daysSince(value?: string) {
   justify-content: space-between;
   height: 100%;
   font-size: 11px;
-  color: #8c8c8c;
+  color: #8a9692;
   text-align: right;
   padding-right: 6px;
 }
@@ -1696,25 +1698,25 @@ function daysSince(value?: string) {
 }
 .trend-val {
   font-size: 10px;
-  color: #8c8c8c;
+  color: #8a9692;
   margin-bottom: 4px;
   white-space: nowrap;
 }
 .trend-bar {
   width: 100%;
   max-width: 40px;
-  background: linear-gradient(180deg, #1890ff, #69c0ff);
+  background: linear-gradient(180deg, #17685c, #8fbcb2);
   border-radius: 4px 4px 0 0;
   transition: height 0.4s;
   min-height: 2px;
 }
 .trend-label {
   font-size: 12px;
-  color: #595959;
+  color: #5f706c;
   margin-top: 6px;
 }
 .rank-top {
-  color: #f5222d;
+  color: #b04437;
   font-weight: 700;
 }
 .right-panel {
@@ -1739,12 +1741,12 @@ function daysSince(value?: string) {
   min-width: 0;
 }
 .right-panel-head span {
-  color: #8c8c8c;
+  color: #8a9692;
   font-size: 12px;
   font-weight: 600;
 }
 .right-panel-head strong {
-  color: #1f1f1f;
+  color: #172523;
   font-size: 16px;
   line-height: 1.3;
 }
@@ -1754,9 +1756,9 @@ function daysSince(value?: string) {
   justify-content: space-between;
   gap: 12px;
   padding: 14px;
-  border: 1px solid #edf0f5;
-  border-radius: 8px;
-  background: #fafcff;
+  border: 1px solid #e5eae7;
+  border-radius: 6px;
+  background: #f5f8f7;
 }
 .health-card > div {
   display: grid;
@@ -1765,11 +1767,11 @@ function daysSince(value?: string) {
 .health-card span,
 .cash-focus span,
 .mini-metric-grid span {
-  color: #8c8c8c;
+  color: #8a9692;
   font-size: 12px;
 }
 .health-card strong {
-  color: #237804;
+  color: #23684a;
   font-size: 34px;
   line-height: 1;
 }
@@ -1786,7 +1788,7 @@ function daysSince(value?: string) {
   width: 100%;
   padding: 10px 0;
   border: 0;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid #e5eae7;
   background: transparent;
   text-align: left;
 }
@@ -1801,7 +1803,7 @@ function daysSince(value?: string) {
 .action-row strong,
 .risk-check-row strong,
 .team-rank-row strong {
-  color: #262626;
+  color: #172523;
   font-size: 13px;
 }
 .action-row small,
@@ -1809,7 +1811,7 @@ function daysSince(value?: string) {
 .team-rank-row small,
 .cash-focus small {
   overflow: hidden;
-  color: #8c8c8c;
+  color: #8a9692;
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1817,7 +1819,7 @@ function daysSince(value?: string) {
 .action-row em,
 .risk-check-row em,
 .team-rank-row em {
-  color: #595959;
+  color: #5f706c;
   font-style: normal;
   font-size: 12px;
   white-space: nowrap;
@@ -1826,11 +1828,11 @@ function daysSince(value?: string) {
   display: grid;
   gap: 4px;
   padding: 14px;
-  border-radius: 8px;
-  background: #f6ffed;
+  border-radius: 6px;
+  background: #f0f6f1;
 }
 .cash-focus strong {
-  color: #237804;
+  color: #23684a;
   font-size: 22px;
   line-height: 1.2;
 }
@@ -1845,13 +1847,13 @@ function daysSince(value?: string) {
   gap: 4px;
   min-width: 0;
   padding: 10px;
-  border: 1px solid #f0f0f0;
-  border-radius: 8px;
+  border: 1px solid #e5eae7;
+  border-radius: 6px;
   background: #fff;
 }
 .mini-metric-grid strong {
   overflow: hidden;
-  color: #262626;
+  color: #172523;
   font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1877,7 +1879,7 @@ function daysSince(value?: string) {
   gap: 10px;
   align-items: center;
   padding: 8px 0;
-  border-bottom: 1px solid #f5f5f5;
+  border-bottom: 1px solid #f3f5f3;
 }
 .risk-check-row:last-child,
 .team-rank-row:last-child {
@@ -1887,19 +1889,19 @@ function daysSince(value?: string) {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #52c41a;
+  background: #2e7d55;
 }
 .risk-check-row > span.warn {
-  background: #faad14;
+  background: #b27a1f;
 }
 .risk-check-row > span.danger {
-  background: #ff4d4f;
+  background: #b04437;
 }
 .team-rank-row {
   grid-template-columns: 34px minmax(0, 1fr) auto;
 }
 .team-rank-row b {
-  color: #8c8c8c;
+  color: #8a9692;
 }
 .team-rank-row span {
   display: grid;

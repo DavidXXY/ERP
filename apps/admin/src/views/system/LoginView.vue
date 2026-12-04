@@ -1,78 +1,104 @@
 <template>
   <main class="login-page">
-    <section class="login-hero">
-      <div class="login-mark">企</div>
-      <h1>企业管理系统</h1>
-      <p>客户、项目、采购、库存、财务与办公流程统一管理。</p>
+    <section class="login-hero" aria-label="平台介绍">
+      <div class="login-hero-copy">
+        <div class="login-mark">企</div>
+        <h1>经营有据，<br />协同有序。</h1>
+        <p>
+          客户、项目、采购、库存、财务与办公流程，在同一套数据里流转。
+          从一张合同到一笔回款，每一步都有出处。
+        </p>
+      </div>
+      <div class="login-hero-foot">
+        <span>企业管理系统</span>
+        <span>统一业务与经营管理</span>
+        <span>2026</span>
+      </div>
     </section>
 
-    <a-card class="login-card" title="账号登录">
-      <a-alert
-        v-if="errorMessage"
-        class="section-alert"
-        type="warning"
-        show-icon
-        :message="errorMessage"
-      />
+    <section class="login-panel">
+      <div class="login-panel-inner">
+        <div class="login-heading">
+          <h2>{{ mfaRequired ? "两步验证" : "登录" }}</h2>
+          <p>
+            {{
+              mfaRequired
+                ? "请输入验证器中的动态验证码，或使用一个恢复码。"
+                : "使用企业账号进入管理系统。"
+            }}
+          </p>
+        </div>
 
-      <a-form :model="formState" layout="vertical" @finish="handleLogin">
-        <a-form-item
-          label="账号"
-          name="username"
-          :rules="[{ required: true, message: '请输入账号' }]"
-        >
-          <a-input
-            v-model:value="formState.username"
+        <a-alert
+          v-if="errorMessage"
+          type="warning"
+          show-icon
+          :message="errorMessage"
+        />
+
+        <a-form :model="formState" layout="vertical" @finish="handleLogin">
+          <a-form-item
+            label="账号"
+            name="username"
+            :rules="[{ required: true, message: '请输入账号' }]"
+          >
+            <a-input
+              v-model:value="formState.username"
+              size="large"
+              autocomplete="username"
+            />
+          </a-form-item>
+          <a-form-item
+            label="密码"
+            name="password"
+            :rules="[{ required: true, message: '请输入密码' }]"
+          >
+            <a-input-password
+              v-model:value="formState.password"
+              size="large"
+              autocomplete="current-password"
+            />
+          </a-form-item>
+          <a-form-item>
+            <a-checkbox v-model:checked="rememberMe">记住用户名</a-checkbox>
+          </a-form-item>
+          <a-form-item
+            v-if="mfaRequired"
+            label="动态验证码或恢复码"
+            name="mfaCode"
+            :rules="[{ required: true, message: '请输入动态验证码或恢复码' }]"
+          >
+            <a-input
+              v-model:value="formState.mfaCode"
+              size="large"
+              autocomplete="one-time-code"
+              autofocus
+            />
+          </a-form-item>
+          <a-button
+            block
             size="large"
-            autocomplete="username"
-          />
-        </a-form-item>
-        <a-form-item
-          label="密码"
-          name="password"
-          :rules="[{ required: true, message: '请输入密码' }]"
-        >
-          <a-input-password
-            v-model:value="formState.password"
-            size="large"
-            autocomplete="current-password"
-          />
-        </a-form-item>
-        <a-form-item>
-          <a-checkbox v-model:checked="rememberMe">记住用户名</a-checkbox>
-        </a-form-item>
-        <a-form-item
-          v-if="mfaRequired"
-          label="动态验证码或恢复码"
-          name="mfaCode"
-          :rules="[{ required: true, message: '请输入动态验证码或恢复码' }]"
-        >
-          <a-input
-            v-model:value="formState.mfaCode"
-            size="large"
-            autocomplete="one-time-code"
-            autofocus
-          />
-        </a-form-item>
-        <a-button
-          block
-          size="large"
-          type="primary"
-          html-type="submit"
-          :loading="loading"
-        >
-          {{ mfaRequired ? "验证并登录" : "登录系统" }}
-        </a-button>
-        <a-button
-          v-if="mfaRequired"
-          block
-          type="link"
-          @click="resetMfaChallenge"
-        >
-          返回账号登录
-        </a-button>
-      </a-form>
-    </a-card>
+            type="primary"
+            html-type="submit"
+            :loading="loading"
+          >
+            {{ mfaRequired ? "验证并登录" : "登录系统" }}
+          </a-button>
+          <a-button
+            v-if="mfaRequired"
+            block
+            type="link"
+            @click="resetMfaChallenge"
+          >
+            返回账号登录
+          </a-button>
+        </a-form>
+
+        <p class="login-foot">
+          使用企业账号登录。忘记密码或账号被锁定，请联系系统管理员。
+        </p>
+      </div>
+    </section>
   </main>
 </template>
 

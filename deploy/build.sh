@@ -4,6 +4,12 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_TIME="$(date '+%Y-%m-%d %H:%M:%S')"
 
+# 统一使用 JDK 17：本机默认 JDK 过新会让 Mockito/Byte Buddy 无法 mock
+if [[ -z "${JAVA_HOME:-}" ]] && command -v /usr/libexec/java_home >/dev/null 2>&1; then
+  JAVA_HOME="$(/usr/libexec/java_home -v 17 2>/dev/null || true)"
+  export JAVA_HOME
+fi
+
 echo "═══════════════════════════════════════════"
 echo "  工程运维 ERP — 生产构建"
 echo "  构建时间: $BUILD_TIME"

@@ -58,7 +58,8 @@ public class DataInitializer implements CommandLineRunner {
       new RequiredPermission("fixedasset:manage", "固定资产管理", "fixedasset"),
       new RequiredPermission("payroll:view", "薪酬管理查看", "payroll"),
       new RequiredPermission("payroll:manage", "薪酬核算与发放", "payroll"),
-      new RequiredPermission("ledger:entity:manage", "账套法人管理", "system")
+      new RequiredPermission("ledger:entity:manage", "账套法人管理", "system"),
+      new RequiredPermission("system:ai:manage", "AI 模型配置", "system")
   );
 
   private final SystemPermissionRepository permissionRepository;

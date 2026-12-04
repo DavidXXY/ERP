@@ -1,0 +1,1 @@
+-- H2 builds sys_ai_settings from the JPA entity (ddl-auto=update); keep a no-op mirror for parity checks.

@@ -4,8 +4,11 @@ import {
   askAi,
   createAiKnowledge,
   draftPurchaseRequest,
+  getAiSettings,
   getAiStatus,
   listAiKnowledge,
+  testAiSettings,
+  updateAiSettings,
 } from "./ai";
 
 const ok = (data: unknown) =>
@@ -49,6 +52,37 @@ describe("ai api", () => {
         sourceType: "MANUAL",
         tags: "制度",
       },
+    });
+  });
+
+  it("reads and updates administrator AI settings", async () => {
+    const spy = vi
+      .spyOn(http, "request")
+      .mockResolvedValueOnce(ok({ source: "DATABASE", configured: false }));
+    await getAiSettings();
+    expect(spy).toHaveBeenCalledWith({ url: "/ai/settings" });
+
+    const payload = {
+      enabled: true,
+      baseUrl: "https://api.deepseek.com/v1",
+      model: "deepseek-chat",
+      apiKey: "sk-test",
+      timeoutSeconds: 30,
+    };
+    spy.mockResolvedValueOnce(ok({ configured: true }));
+    await updateAiSettings(payload);
+    expect(spy).toHaveBeenLastCalledWith({
+      method: "PUT",
+      url: "/ai/settings",
+      data: payload,
+    });
+
+    spy.mockResolvedValueOnce(ok({ ok: true, latencyMs: 12 }));
+    await testAiSettings(payload);
+    expect(spy).toHaveBeenLastCalledWith({
+      method: "POST",
+      url: "/ai/settings/test",
+      data: payload,
     });
   });
 

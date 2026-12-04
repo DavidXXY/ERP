@@ -323,6 +323,7 @@
             auth.can('system:organization:view') ||
             auth.can('system:role:view') ||
             auth.can('system:permission:view') ||
+            auth.can('system:ai:manage') ||
             auth.can('system:deleted-records:manage') ||
             auth.can('risk:update')
           "
@@ -360,6 +361,11 @@
             v-if="auth.can('system:role:view') || auth.can('risk:update')"
             key="/system/process-rules"
             >流程规则配置</a-menu-item
+          >
+          <a-menu-item
+            v-if="auth.can('system:ai:manage')"
+            key="/system/ai-settings"
+            >AI 模型配置</a-menu-item
           >
           <a-menu-item
             v-if="auth.can('system:deleted-records:manage')"

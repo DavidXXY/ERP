@@ -82,7 +82,7 @@
             html-type="submit"
             :loading="loading"
           >
-            {{ mfaRequired ? "验证并进入" : "进入系统" }}
+            {{ mfaRequired ? "验证并登录" : "登录系统" }}
           </a-button>
           <a-button
             v-if="mfaRequired"

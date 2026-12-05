@@ -48,6 +48,9 @@ rsync -ahz --delete --no-perms --no-owner --no-group "$admin_dist/" "$remote_hos
 rsync -ahz --delete --no-perms --no-owner --no-group "$supplier_dist/" "$remote_host:$supplier_release/"
 rsync -ahz --delete --no-perms --no-owner --no-group "$mobile_dist/" "$remote_host:$mobile_release/"
 
+# 前端静态资源必须对 nginx worker 可读：rsync --no-perms 可能沿用 600 掩码
+ssh "$remote_host" "chmod -R a+rX '$admin_release' '$supplier_release' '$mobile_release'"
+
 # Nginx：主站 + 多端口入口 + 公共片段 + 限流 zone + 反向代理片段
 ssh "$remote_host" "mkdir -p /etc/nginx/sites-available /etc/nginx/sites-enabled /etc/nginx/snippets /etc/nginx/conf.d"
 rsync -ahz "$root_dir/deploy/ops-erp.nginx.conf" "$remote_host:/etc/nginx/sites-available/ops-erp"

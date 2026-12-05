@@ -948,8 +948,25 @@ function showRecoveryCodes(codes: string[]) {
 }
 
 async function copyRecoveryCodes() {
+  const text = recoveryCodes.value.join("\n");
   try {
-    await navigator.clipboard.writeText(recoveryCodes.value.join("\n"));
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      // 内网 http 访问时 navigator.clipboard 不可用，退回 textarea + execCommand
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const copied = document.execCommand("copy");
+      document.body.removeChild(area);
+      if (!copied) {
+        throw new Error("copy failed");
+      }
+    }
     message.success("恢复码已复制");
   } catch {
     message.error("浏览器未允许复制，请逐项保存恢复码");

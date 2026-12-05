@@ -67,7 +67,7 @@ public interface ProjectRepository extends JpaRepository<Project, UUID>, JpaSpec
         and p.stage <> :closedStage
         and (
           p.plannedEndDate < :today
-          or (:plannedEndDate is not null and p.plannedEndDate between :today and :plannedEndDate)
+          or p.plannedEndDate between :today and :plannedEndDate
         )
       """)
   List<Project> findDeliveryRiskProjects(
@@ -83,7 +83,7 @@ public interface ProjectRepository extends JpaRepository<Project, UUID>, JpaSpec
         and p.id in :projectIds
         and (
           p.plannedEndDate < :today
-          or (:plannedEndDate is not null and p.plannedEndDate between :today and :plannedEndDate)
+          or p.plannedEndDate between :today and :plannedEndDate
         )
       """)
   List<Project> findDeliveryRiskProjectsAndProjectIdIn(

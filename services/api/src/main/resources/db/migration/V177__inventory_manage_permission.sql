@@ -3,8 +3,8 @@
 
 INSERT INTO sys_permissions (id, tenant_id, code, name, module, created_at, updated_at, built_in, version)
 VALUES
-    ('00000000-0000-4000-8000-000000008201','default','inventory:manage','仓库与库位管理','inventory',now(),now(),true,0)
-ON CONFLICT (tenant_id, code) DO NOTHING;
+    ('00000000-0000-4000-8000-000000008202','default','inventory:manage','仓库与库位管理','inventory',now(),now(),true,0)
+ON CONFLICT DO NOTHING;
 
 INSERT INTO sys_role_permissions (role_id, permission_id)
 SELECT role.id, permission.id

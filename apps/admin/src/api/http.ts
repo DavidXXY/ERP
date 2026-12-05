@@ -21,6 +21,39 @@ export const http = axios.create({
   timeout: 12000,
 });
 
+/**
+ * 生成幂等键。
+ *
+ * `crypto.randomUUID()` 只在安全上下文（HTTPS / localhost）可用；内网通过
+ * `http://10.10.10.111:88` 访问时它是 undefined，直接调用会让请求在发出前
+ * 抛 TypeError，前端只会显示“无法连接后端 API”。这里做降级。
+ */
+function newIdempotencyKey(): string {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.getRandomValues === "function"
+  ) {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(
+    "",
+  );
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 http.interceptors.request.use((config) => {
   const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
   const url = config.url || "";
@@ -33,7 +66,7 @@ http.interceptors.request.use((config) => {
     ["post", "put", "patch", "delete"].includes(method) &&
     !config.headers["X-Idempotency-Key"]
   ) {
-    config.headers["X-Idempotency-Key"] = crypto.randomUUID();
+    config.headers["X-Idempotency-Key"] = newIdempotencyKey();
   }
   return config;
 });

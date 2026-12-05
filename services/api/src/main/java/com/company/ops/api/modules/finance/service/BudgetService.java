@@ -50,6 +50,11 @@ public class BudgetService {
     budget.setScopeType(scopeType);
     budget.setScopeId(scopeId);
     budget.setAccountCode(request.accountCode().trim());
+    BigDecimal used = budget.getUsedAmount() == null ? BigDecimal.ZERO : budget.getUsedAmount();
+    if (request.amount().compareTo(used) < 0) {
+      throw new BusinessException("预算金额不能低于已占用金额 "
+          + used.stripTrailingZeros().toPlainString());
+    }
     budget.setAmount(request.amount());
     if (budget.getUsedAmount() == null) {
       budget.setUsedAmount(BigDecimal.ZERO);

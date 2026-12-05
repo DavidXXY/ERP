@@ -101,12 +101,7 @@ public class PurchaseAccrualService {
         skipped++;
         continue;
       }
-      // 已有审核通过的发票，说明不需要暂估
-      BigDecimal invoiced = value(invoices.sumApprovedAmountByReceipt(receipt.getId()));
-      if (invoiced.signum() > 0) {
-        skipped++;
-        continue;
-      }
+      // amounts() 已按已审核发票金额扣减；部分开票时只对未开票部分暂估
       Amounts amounts = amounts(receipt);
       if (amounts.net().signum() <= 0) {
         skipped++;
@@ -154,7 +149,7 @@ public class PurchaseAccrualService {
     return new AccrualSummary(period, 0, 0, reversed, total);
   }
 
-  /** 发票审核通过后，按到货单冲回对应暂估。 */
+  /** 发票审核通过后，按发票净额冲回对应暂估；部分开票只冲回已开票部分。 */
   @Transactional
   public void reverseForInvoice(SupplierInvoice invoice) {
     if (invoice == null || invoice.getReceiptId() == null) {
@@ -165,8 +160,36 @@ public class PurchaseAccrualService {
     if (accrual == null) {
       return;
     }
-    reverseOne(accrual, invoice.getInvoiceDate(),
-        "发票 " + invoice.getInvoiceNo() + " 审核通过，冲回暂估");
+    BigDecimal remaining = value(accrual.getAmount());
+    BigDecimal part = invoiceNet(invoice).min(remaining).setScale(2, RoundingMode.HALF_UP);
+    if (part.signum() <= 0) {
+      return;
+    }
+    String reason = "发票 " + invoice.getInvoiceNo() + " 审核通过，冲回暂估";
+    AccountingVoucher voucher = ledger.post("PURCHASE_ACCRUAL_REVERSAL",
+        "ACC-REV-" + accrual.getId() + "-" + invoice.getId(), invoice.getInvoiceDate(),
+        reason + " " + accrual.getPeriod(), List.of(
+            new PostingLine(ACCOUNT_ACCRUED_PAYABLE, "应付账款-暂估", part, BigDecimal.ZERO, reason),
+            new PostingLine(ACCOUNT_INVENTORY, "库存商品", BigDecimal.ZERO, part, reason)));
+    if (part.compareTo(remaining) >= 0) {
+      accrual.setStatus("REVERSED");
+      accrual.setReversalVoucherId(voucher.getId());
+      accrual.setReversedAt(OffsetDateTime.now());
+    } else {
+      BigDecimal left = remaining.subtract(part);
+      BigDecimal quantity = value(accrual.getQuantity());
+      if (quantity.signum() > 0 && remaining.signum() > 0) {
+        accrual.setQuantity(quantity.multiply(left).divide(remaining, 4, RoundingMode.HALF_UP));
+      }
+      accrual.setAmount(left);
+    }
+    accruals.save(accrual);
+  }
+
+  private BigDecimal invoiceNet(SupplierInvoice invoice) {
+    BigDecimal rate = value(invoice.getTaxRate());
+    return value(invoice.getAmount())
+        .divide(BigDecimal.ONE.add(rate.movePointLeft(2)), 2, RoundingMode.HALF_UP);
   }
 
   @Transactional(readOnly = true)

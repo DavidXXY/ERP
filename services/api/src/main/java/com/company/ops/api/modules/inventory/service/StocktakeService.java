@@ -176,6 +176,9 @@ public class StocktakeService {
       throw new BusinessException("盘点单已过账或状态不允许");
     }
     List<InventoryStocktakeLine> lines = lineRepository.findByStocktakeIdOrderByCreatedAtAsc(id);
+    if ("DRAFT".equals(status) && lines.stream().anyMatch(line -> line.getActualQty() == null)) {
+      throw new BusinessException("仍有明细未录入实盘数量，不能过账");
+    }
     BigDecimal differenceValue = differenceValue(lines);
     if ("DRAFT".equals(status) && differenceValue.compareTo(REVIEW_THRESHOLD) > 0) {
       throw new BusinessException("盘点差异金额 " + differenceValue + " 超过阈值，请提交复盘审批");

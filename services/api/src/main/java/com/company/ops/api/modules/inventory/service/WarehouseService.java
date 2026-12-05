@@ -51,7 +51,11 @@ public class WarehouseService {
   public WarehouseResponse save(UUID id, SaveWarehouseRequest request) {
     Warehouse warehouse = id == null ? new Warehouse()
         : warehouseRepository.findById(id).orElseThrow(() -> new BusinessException("仓库不存在"));
-    if (id == null && warehouseRepository.existsByCode(request.code().trim())) {
+    String code = request.code().trim();
+    boolean duplicated = id == null
+        ? warehouseRepository.existsByCode(code)
+        : warehouseRepository.existsByCodeAndIdNot(code, id);
+    if (duplicated) {
       throw new BusinessException("仓库编码已存在");
     }
     warehouse.setCode(request.code().trim());
@@ -82,6 +86,9 @@ public class WarehouseService {
     }
     requireWarehouse(request.fromWarehouseId());
     requireWarehouse(request.toWarehouseId());
+    if (!partRepository.existsById(request.partId())) {
+      throw new BusinessException("物料不存在");
+    }
     adjust(request.fromWarehouseId(), request.partId(), request.quantity().negate());
     adjust(request.toWarehouseId(), request.partId(), request.quantity());
     recordMovement(request.partId(), StockMovementType.TRANSFER_OUT, request.quantity(),

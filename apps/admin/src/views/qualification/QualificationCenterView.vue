@@ -1871,6 +1871,9 @@ const newPassword = ref("");
 const attachmentOpen = ref(false);
 const previewAttachments = ref<Attachment[]>([]);
 
+// 单调递增令牌：切换模式/筛选时使在途请求失效，避免过期响应覆盖当前数据。
+// 必须声明在下面立即执行的 watch 之前，否则 immediate 回调会在 TDZ 中访问它。
+let activeLoadToken = 0;
 watch([() => route.path, () => props.displayMode], loadActive, {
   immediate: true,
 });
@@ -1888,8 +1891,6 @@ async function ensureReferences() {
   if (!references.subjectCompanies.length)
     Object.assign(references, await getQualificationReferences());
 }
-// 单调递增令牌：切换模式/筛选时使在途请求失效，避免过期响应覆盖当前数据
-let activeLoadToken = 0;
 async function loadActive() {
   const token = ++activeLoadToken;
   loading.value = true;

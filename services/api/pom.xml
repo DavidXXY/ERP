@@ -23,6 +23,10 @@
     <minio.version>8.5.17</minio.version>
     <springdoc.version>2.8.0</springdoc.version>
     <shedlock.version>6.3.0</shedlock.version>
+    <!-- Mockito 5 uses the inline mock maker. Byte Buddy 1.15 cannot attach on
+         the Java 26 runtime used by local CI, while 1.18 remains compatible
+         with the Java 17 release target. -->
+    <byte-buddy.version>1.18.17</byte-buddy.version>
     <!-- Testcontainers 1.x 无法与 Docker 29 通信（client API 1.32 < daemon 最低 1.44），
          1.x 已停止维护，因此显式覆盖 Spring Boot 3.4.1 管理的 1.20.4。2.x 起模块名带 testcontainers- 前缀。 -->
     <testcontainers.version>2.0.5</testcontainers.version>
@@ -32,6 +36,10 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-aop</artifactId>
     </dependency>
     <dependency>
       <groupId>io.micrometer</groupId>
@@ -190,7 +198,7 @@
       <plugin>
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>
-        <version>0.8.13</version>
+        <version>0.8.16</version>
         <executions>
           <execution>
             <goals><goal>prepare-agent</goal></goals>

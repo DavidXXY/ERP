@@ -3,6 +3,7 @@ package com.company.ops.api.modules.office.service;
 import com.company.ops.api.common.exception.BusinessException;
 import com.company.ops.api.common.delete.DeleteGovernanceService;
 import com.company.ops.api.common.tenant.TenantContext;
+import com.company.ops.api.common.time.BusinessTime;
 import com.company.ops.api.modules.maintenance.domain.WorkOrder;
 import com.company.ops.api.modules.maintenance.repository.WorkOrderRepository;
 import com.company.ops.api.modules.ledger.dto.LedgerDtos.PostingLine;
@@ -147,6 +148,7 @@ public class OfficeService {
   private final OfficeDocumentService documentService;
   private final ReportHoursService reportHoursService;
   private final OfficeNotificationService notificationService;
+  private final BusinessTime businessTime;
   @PersistenceContext
   private EntityManager entityManager;
 
@@ -161,7 +163,8 @@ public class OfficeService {
                        OfficeDocumentService documentService,
                        ReportHoursService reportHoursService,
                        OfficeNotificationService notificationService,
-                       BudgetService budgetService) {
+                       BudgetService budgetService,
+                       BusinessTime businessTime) {
     this.approvalRepository = approvalRepository; this.actionRepository = actionRepository; this.runtimeNodeRepository = runtimeNodeRepository;
     this.expenseRepository = expenseRepository; this.expenseLineRepository = expenseLineRepository; this.outsourceRepository = outsourceRepository;
     this.travelRepository = travelRepository; this.sealRepository = sealRepository;
@@ -178,6 +181,7 @@ public class OfficeService {
     this.reportHoursService = reportHoursService;
     this.notificationService = notificationService;
     this.budgetService = budgetService;
+    this.businessTime = businessTime;
 	  }
 
   @Transactional(readOnly = true)
@@ -1197,7 +1201,7 @@ public class OfficeService {
       LocalDate endDate,
       org.springframework.data.domain.Pageable pageable) {
     String normalizedKeyword = keyword == null ? "" : keyword.trim();
-    java.time.ZoneId zone = java.time.ZoneId.of("Asia/Shanghai");
+    java.time.ZoneId zone = businessTime.zoneId();
     OffsetDateTime startTime = (startDate == null ? LocalDate.of(2000, 1, 1) : startDate)
         .atStartOfDay(zone).toOffsetDateTime();
     OffsetDateTime endTime = (endDate == null ? LocalDate.of(3000, 1, 1) : endDate.plusDays(1))

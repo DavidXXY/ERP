@@ -3,6 +3,7 @@ package com.company.ops.api.modules.collaboration.service;
 import static com.company.ops.api.common.util.MoneyUtils.amount;
 
 import com.company.ops.api.common.exception.BusinessException;
+import com.company.ops.api.common.time.BusinessTime;
 import com.company.ops.api.modules.collaboration.domain.*;
 import com.company.ops.api.modules.collaboration.dto.CollaborationDtos.*;
 import com.company.ops.api.modules.collaboration.repository.*;
@@ -47,6 +48,7 @@ public class CollaborationGovernanceService {
   private final QualificationEmployeeRepository employees;
   private final LeaveRequestRepository leaveRequests;
   private final DataScopeService dataScopeService;
+  private final BusinessTime businessTime;
 
   public CollaborationGovernanceService(
       CollaborationTaskControlRepository controls, CollaborationActionLogRepository actions,
@@ -55,12 +57,14 @@ public class CollaborationGovernanceService {
       ProjectBudgetItemRepository projectBudgetItems, ProjectStaffAssignmentRepository assignments,
       ProjectRepository projects, ProjectCostLedgerService costLedger, SystemUserRepository users,
       SystemNotificationRepository notifications, QualificationEmployeeRepository employees,
-      LeaveRequestRepository leaveRequests, DataScopeService dataScopeService) {
+      LeaveRequestRepository leaveRequests, DataScopeService dataScopeService,
+      BusinessTime businessTime) {
     this.controls=controls;this.actions=actions;this.timesheets=timesheets;this.periodLocks=periodLocks;
     this.budgetVersions=budgetVersions;this.budgetVersionItems=budgetVersionItems;this.projectBudgetItems=projectBudgetItems;
     this.assignments=assignments;this.projects=projects;this.costLedger=costLedger;
     this.users=users;this.notifications=notifications;this.employees=employees;this.leaveRequests=leaveRequests;
     this.dataScopeService=dataScopeService;
+    this.businessTime=businessTime;
   }
 
   @Transactional
@@ -99,7 +103,7 @@ public class CollaborationGovernanceService {
       }
       case "SET_DUE" -> {
         if(request.dueDate()==null)throw new BusinessException("请选择完成期限");
-        item.setDueAt(request.dueDate().atTime(18,0).atOffset(ZoneOffset.ofHours(8)));
+        item.setDueAt(request.dueDate().atTime(18,0).atZone(businessTime.zoneId()).toOffsetDateTime());
       }
       default -> throw new BusinessException("不支持的待办操作");
     }

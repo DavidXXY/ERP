@@ -4,6 +4,7 @@ import com.company.ops.api.common.tenant.TenantAwareKeyGenerator;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.time.Duration;
 import java.util.Map;
@@ -52,7 +53,14 @@ public class CacheConfig implements CachingConfigurer {
     ObjectMapper mapper = new ObjectMapper();
     mapper.registerModule(new JavaTimeModule());
     mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-    mapper.activateDefaultTyping(mapper.getPolymorphicTypeValidator(),
+    BasicPolymorphicTypeValidator typeValidator = BasicPolymorphicTypeValidator.builder()
+        .allowIfSubType("com.company.ops.api.")
+        .allowIfSubType("java.time.")
+        .allowIfSubType("java.math.")
+        .allowIfSubType("java.lang.")
+        .allowIfSubType("java.util.")
+        .build();
+    mapper.activateDefaultTyping(typeValidator,
         ObjectMapper.DefaultTyping.EVERYTHING, JsonTypeInfo.As.PROPERTY);
 
     GenericJackson2JsonRedisSerializer serializer = new GenericJackson2JsonRedisSerializer(mapper);

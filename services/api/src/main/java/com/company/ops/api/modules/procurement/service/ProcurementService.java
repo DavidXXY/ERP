@@ -913,12 +913,8 @@ public class ProcurementService {
 
     UUID inquiryId = request.inquiryId();
     if (inquiryId == null) {
-      List<ProcurementInquiry> awardedInquiries = inquiryRepository.findAll().stream()
-          .filter(inquiry -> "AWARDED".equals(inquiry.getStatus()))
-          .filter(inquiry -> inquiry.getRequestId().equals(purchaseRequest.getId())
-              || inquiryRequestRepository.existsByInquiryIdAndRequestId(
-                  inquiry.getId(), purchaseRequest.getId()))
-          .toList();
+      List<ProcurementInquiry> awardedInquiries = inquiryRepository
+          .findAwardedByRequestId(purchaseRequest.getId());
       if (awardedInquiries.size() == 1) {
         inquiryId = awardedInquiries.get(0).getId();
       } else if (awardedInquiries.size() > 1) {
@@ -1746,8 +1742,7 @@ public class ProcurementService {
     if (costType != ProcurementCostType.PROJECT || projectId == null) return;
     Project project = projectRepository.findById(projectId)
         .orElseThrow(() -> new BusinessException("关联项目不存在"));
-    BigDecimal occupied = requestRepository.findAll().stream()
-        .filter(item -> item.getProjectId() != null && item.getProjectId().equals(projectId))
+    BigDecimal occupied = requestRepository.findByProjectId(projectId).stream()
         .filter(item -> excludedRequestId == null || !item.getId().equals(excludedRequestId))
         .filter(item -> item.getStatus() != PurchaseRequestStatus.CANCELLED)
         .filter(item -> item.getApprovalStatus() != ApprovalStatus.REJECTED)

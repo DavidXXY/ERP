@@ -1,6 +1,7 @@
 package com.company.ops.api.modules.procurement.repository;
 import com.company.ops.api.modules.procurement.domain.SupplierInvoice;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.*;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -13,6 +14,7 @@ public interface SupplierInvoiceRepository extends JpaRepository<SupplierInvoice
   List<SupplierInvoice> findByMatchStatusNot(String matchStatus);
   List<SupplierInvoice> findByPayableId(UUID id);
   List<SupplierInvoice> findByPayableIdIn(Collection<UUID> payableIds);
+  List<SupplierInvoice> findByInvoiceDateBetween(LocalDate startDate, LocalDate endDate);
   boolean existsByInvoiceNo(String no);
   Optional<SupplierInvoice> findByClientRequestId(String clientRequestId);
 

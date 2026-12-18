@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.company.ops.api.modules.bi.dto.BiDtos.*;
 import com.company.ops.api.common.exception.BusinessException;
+import com.company.ops.api.common.time.BusinessTime;
 import com.company.ops.api.modules.crm.domain.*;
 import com.company.ops.api.modules.crm.repository.*;
 import com.company.ops.api.modules.inventory.domain.InventoryPart;
@@ -19,8 +20,6 @@ import com.company.ops.api.modules.project.repository.ProjectRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.ZoneOffset;
 import java.time.YearMonth;
 import java.util.*;
 import java.util.function.Function;
@@ -44,6 +43,7 @@ public class BiService {
   private final ProcurementPayableRepository payables;
   private final AccountingVoucherRepository vouchers;
   private final AccountingEntryRepository entries;
+  private final BusinessTime businessTime;
 
   public BiService(
       CustomerRepository customers, ServiceContractRepository contracts,
@@ -51,7 +51,8 @@ public class BiService {
       ProjectRepository projects, WorkOrderRepository orders,
       EquipmentAssetRepository equipment, InventoryPartRepository parts,
       ProcurementPayableRepository payables,
-      AccountingVoucherRepository vouchers, AccountingEntryRepository entries) {
+      AccountingVoucherRepository vouchers, AccountingEntryRepository entries,
+      BusinessTime businessTime) {
     this.customers = customers;
     this.contracts = contracts;
     this.receivables = receivables;
@@ -63,29 +64,68 @@ public class BiService {
     this.payables = payables;
     this.vouchers = vouchers;
     this.entries = entries;
+    this.businessTime = businessTime;
   }
 
   @Transactional(readOnly = true)
   @Cacheable(value = "biDashboard", key = "{T(com.company.ops.api.common.tenant.TenantContext).currentTenant(), #startDate, #endDate}")
   public ExecutiveDashboard dashboard(LocalDate startDate, LocalDate endDate) {
     try {
-    BigDecimal contractRevenue = amount(contracts.sumContractAmount());
-    BigDecimal received = amount(receivables.sumSettledAmount());
-    BigDecimal receiveOutstanding = amount(receivables.sumOutstandingAmount());
-    BigDecimal payableOutstanding = amount(payables.sumOutstandingAmount());
-    BigDecimal projectCost = amount(projects.sumActualCost());
-    BigDecimal orderCost = amount(orders.sumCostAmount());
+    if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+      throw new BusinessException("开始日期不能晚于结束日期");
+    }
+    LocalDate effectiveEnd = endDate == null ? businessTime.today() : endDate;
+    boolean ranged = startDate != null || endDate != null;
+    LocalDate effectiveStart = startDate == null
+        ? effectiveEnd.minusMonths(6).withDayOfMonth(1) : startDate;
+    List<ServiceContract> contractRows = ranged
+        ? contracts.findByBusinessDateBetween(effectiveStart, effectiveEnd) : List.of();
+    List<Receivable> receivableRows = ranged
+        ? receivables.findByDueDateBetweenOrderByDueDateAsc(effectiveStart, effectiveEnd) : List.of();
+    List<Project> projectRows = ranged
+        ? projects.findByPlannedStartDateBetween(effectiveStart, effectiveEnd) : List.of();
+    java.time.ZoneId businessZone = businessTime.zoneId();
+    List<WorkOrder> orderRows = ranged
+        ? orders.findByCreatedAtBetweenOrderByCreatedAtDesc(
+            effectiveStart.atStartOfDay(businessZone).toOffsetDateTime(),
+            effectiveEnd.plusDays(1).atStartOfDay(businessZone).toOffsetDateTime()) : List.of();
+    List<ProcurementPayable> payableRows = ranged
+        ? payables.findByDueDateBetweenOrderByDueDateAsc(effectiveStart, effectiveEnd) : List.of();
+
+    BigDecimal contractRevenue = ranged ? sum(contractRows.stream().map(ServiceContract::getAmount).toList())
+        : amount(contracts.sumContractAmount());
+    BigDecimal received = ranged ? sum(receivableRows.stream().map(Receivable::getSettledAmount).toList())
+        : amount(receivables.sumSettledAmount());
+    BigDecimal receiveOutstanding = ranged
+        ? sum(receivableRows.stream().map(item -> amount(item.getAmount()).subtract(amount(item.getSettledAmount()))).toList())
+        : amount(receivables.sumOutstandingAmount());
+    BigDecimal payableOutstanding = ranged
+        ? sum(payableRows.stream().map(item -> amount(item.getAmount()).subtract(amount(item.getAdjustedAmount()))
+            .subtract(amount(item.getPaidAmount()))).toList())
+        : amount(payables.sumOutstandingAmount());
+    BigDecimal projectCost = ranged ? sum(projectRows.stream().map(Project::getActualCost).toList())
+        : amount(projects.sumActualCost());
+    BigDecimal orderCost = ranged ? sum(orderRows.stream().map(WorkOrder::getCostAmount).toList())
+        : amount(orders.sumCostAmount());
     BigDecimal inventoryValue = amount(parts.sumInventoryValue());
 
     FinancialCash cash = financialCash();
-    long activeProjects = projects.countByStageNot(ProjectStage.CLOSED);
-    long openOrders = orders.countByStatusNotIn(List.of(WorkOrderStatus.ACCEPTED, WorkOrderStatus.CANCELLED));
-    long completed = orders.countByStatus(WorkOrderStatus.ACCEPTED);
+    long activeProjects = ranged ? projectRows.stream().filter(item -> item.getStage() != null && item.getStage() != ProjectStage.CLOSED).count()
+        : projects.countByStageNot(ProjectStage.CLOSED);
+    long openOrders = ranged ? orderRows.stream()
+        .filter(item -> item.getStatus() != WorkOrderStatus.ACCEPTED && item.getStatus() != WorkOrderStatus.CANCELLED).count()
+        : orders.countByStatusNotIn(List.of(WorkOrderStatus.ACCEPTED, WorkOrderStatus.CANCELLED));
+    long completed = ranged ? orderRows.stream().filter(item -> item.getStatus() == WorkOrderStatus.ACCEPTED).count()
+        : orders.countByStatus(WorkOrderStatus.ACCEPTED);
     long lowStock = parts.countLowStock();
     
     // 使用 Repository 数据库查询（避免 Stream 过滤中的日期比较 bug）
-    long renewals = contracts.countRenewalRisks(LocalDate.now().plusDays(90));
-    long complaints = followUps.countByType(FollowUpType.COMPLAINT);
+    long renewals = contracts.countRenewalRisks(businessTime.today().plusDays(90));
+    long complaints = ranged
+        ? followUps.countByTypeAndFollowedAtBetween(FollowUpType.COMPLAINT,
+            effectiveStart.atStartOfDay(businessZone).toOffsetDateTime(),
+            effectiveEnd.plusDays(1).atStartOfDay(businessZone).toOffsetDateTime())
+        : followUps.countByType(FollowUpType.COMPLAINT);
 
     MetricSummary summary = new MetricSummary(contractRevenue, received, receiveOutstanding,
         payableOutstanding, projectCost, orderCost, inventoryValue,
@@ -93,8 +133,11 @@ public class BiService {
         lowStock, renewals, complaints);
 
     return new ExecutiveDashboard(summary,
-        monthlyTrends(endDate == null ? YearMonth.now() : YearMonth.from(endDate)),
-        customerProfits(), equipmentPerformance(), workforcePerformance());
+        monthlyTrends(YearMonth.from(effectiveEnd)),
+        ranged ? customerProfitsForPeriod(contractRows, receivableRows, orderRows) : customerProfits(),
+        equipmentPerformance(), workforcePerformance());
+    } catch (BusinessException e) {
+      throw e;
     } catch (Exception e) {
       log.error("Dashboard query failed", e);
       throw new RuntimeException(e);
@@ -104,15 +147,16 @@ public class BiService {
   @Transactional(readOnly = true)
   @Cacheable(value = "biCompanyDashboard", key = "{T(com.company.ops.api.common.tenant.TenantContext).currentTenant(), #startDate, #endDate}")
   public CompanyKpiDashboard companyDashboard(LocalDate startDate, LocalDate endDate) {
-    LocalDate end = endDate == null ? LocalDate.now() : endDate;
+    LocalDate end = endDate == null ? businessTime.today() : endDate;
     LocalDate start = startDate == null ? end.minusMonths(6).withDayOfMonth(1) : startDate;
     if(start.isAfter(end))throw new BusinessException("开始日期不能晚于结束日期");
     List<ServiceContract> contractRows = contracts.findByBusinessDateBetween(start,end);
     List<Receivable> receivableRows = receivables.findByDueDateBetweenOrderByDueDateAsc(start,end);
     List<Project> projectRows = projects.findByPlannedStartDateBetween(start,end);
-    ZoneOffset businessOffset=ZoneOffset.ofHours(8);
+    java.time.ZoneId businessZone = businessTime.zoneId();
     List<WorkOrder> orderRows = orders.findByCreatedAtBetweenOrderByCreatedAtDesc(
-        start.atStartOfDay().atOffset(businessOffset),end.atTime(LocalTime.MAX).atOffset(businessOffset));
+        start.atStartOfDay(businessZone).toOffsetDateTime(),
+        end.plusDays(1).atStartOfDay(businessZone).toOffsetDateTime());
     List<ProcurementPayable> payableRows = payables.findByDueDateBetweenOrderByDueDateAsc(start,end);
     BigDecimal revenue = sum(contractRows.stream().map(ServiceContract::getAmount).toList())
         .add(sum(orderRows.stream().map(WorkOrder::getBillableAmount).toList()));

@@ -476,7 +476,11 @@ public class GovernanceService {
       List<ReceivableReceipt> candidates = receipts.findAll().stream()
           .filter(item -> item.getAmount().compareTo(line.getAmount()) == 0)
           .filter(item -> Math.abs(ChronoUnit.DAYS.between(item.getReceivedDate(), line.getTransactionDate())) <= 3)
-          .filter(item -> !bankLines.existsByMatchedBizTypeAndMatchedBizIdAndReconciliationStatus("RECEIPT", item.getId(), ReconciliationStatus.MATCHED)).toList();
+          .toList();
+      Set<UUID> matchedIds = candidates.isEmpty() ? Set.of() :
+          Set.copyOf(bankLines.findMatchedBizIds("RECEIPT",
+              candidates.stream().map(ReceivableReceipt::getId).toList(), ReconciliationStatus.MATCHED));
+      candidates = candidates.stream().filter(item -> !matchedIds.contains(item.getId())).toList();
       if (candidates.size() == 1) {
         ReceivableReceipt item = candidates.get(0); line.setReconciliationStatus(ReconciliationStatus.SUGGESTED);
         line.setMatchedBizType("RECEIPT"); line.setMatchedBizId(item.getId()); line.setMatchedBizNo(item.getReferenceNo()); return true;
@@ -485,7 +489,11 @@ public class GovernanceService {
       List<PaymentRecord> candidates = payments.findAll().stream()
           .filter(item -> item.getAmount().compareTo(line.getAmount()) == 0)
           .filter(item -> Math.abs(ChronoUnit.DAYS.between(item.getPaidDate(), line.getTransactionDate())) <= 3)
-          .filter(item -> !bankLines.existsByMatchedBizTypeAndMatchedBizIdAndReconciliationStatus("PAYMENT", item.getId(), ReconciliationStatus.MATCHED)).toList();
+          .toList();
+      Set<UUID> matchedIds = candidates.isEmpty() ? Set.of() :
+          Set.copyOf(bankLines.findMatchedBizIds("PAYMENT",
+              candidates.stream().map(PaymentRecord::getId).toList(), ReconciliationStatus.MATCHED));
+      candidates = candidates.stream().filter(item -> !matchedIds.contains(item.getId())).toList();
       if (candidates.size() == 1) {
         PaymentRecord item = candidates.get(0); line.setReconciliationStatus(ReconciliationStatus.SUGGESTED);
         line.setMatchedBizType("PAYMENT"); line.setMatchedBizId(item.getId()); line.setMatchedBizNo(item.getCode()); return true;

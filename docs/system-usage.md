@@ -733,7 +733,7 @@ main.ts
 
 ### 19.1 数据库
 
-运行环境统一使用 PostgreSQL，并通过 Flyway 管理结构迁移。迁移文件位于 `services/api/src/main/resources/db/migration`。当前增量迁移到 V148；H2 仅作为自动化测试的内存数据库，不提供开发运行入口。升级前必须核对 `flyway_schema_history`；已执行旧版 V101 的环境可能因本分支 V101 兼容逻辑产生校验和不一致，必须先比对结构并采用经审核的迁移或 repair 方案，禁止直接执行 `flyway repair`。
+运行环境统一使用 PostgreSQL，并通过 Flyway 管理结构迁移。迁移文件位于 `services/api/src/main/resources/db/migration`。当前增量迁移到 V179；H2 仅作为自动化测试的内存数据库，不提供开发运行入口。升级前必须核对 `flyway_schema_history`；已执行旧版 V101 的环境可能因本分支 V101 兼容逻辑产生校验和不一致，必须先比对结构并采用经审核的迁移或 repair 方案，禁止直接执行 `flyway repair`。
 
 所有核心表按当前设计预留租户、创建人、更新人、创建时间和更新时间等字段，为后续多公司、多账套扩展留接口。
 

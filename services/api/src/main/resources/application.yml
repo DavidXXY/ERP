@@ -16,7 +16,7 @@ spring:
       hibernate:
         format_sql: true
         jdbc:
-          time_zone: Asia/Shanghai
+          time_zone: ${OPS_BUSINESS_ZONE:Asia/Shanghai}
   flyway:
     enabled: true
     baseline-on-migrate: true
@@ -61,6 +61,9 @@ springdoc:
     path: /swagger-ui
 
 ops:
+  business-zone: ${OPS_BUSINESS_ZONE:Asia/Shanghai}
+  cache:
+    invalidate-on-write: ${OPS_CACHE_INVALIDATE_ON_WRITE:false}
   version: ${OPS_VERSION:}
   commit: ${OPS_COMMIT:}
   build-time: ${OPS_BUILD_TIME:}

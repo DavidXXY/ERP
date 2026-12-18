@@ -1,6 +1,7 @@
 package com.company.ops.api.config;
 
 import com.company.ops.api.modules.system.security.UserPrincipal;
+import com.company.ops.api.modules.procurement.security.SupplierPortalPrincipal;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,10 +27,10 @@ public class IdempotencyFilter extends OncePerRequestFilter {
   private static final String INSERT_SQL = """
       INSERT INTO idempotency_keys (id, tenant_id, idem_key, method, path, created_at)
       VALUES (?, ?, ?, ?, ?, now())
-      ON CONFLICT (tenant_id, idem_key) DO NOTHING
+      ON CONFLICT (tenant_id, idem_key, method, path) DO NOTHING
       """;
   private static final String DELETE_SQL =
-      "DELETE FROM idempotency_keys WHERE tenant_id = ? AND idem_key = ?";
+      "DELETE FROM idempotency_keys WHERE tenant_id = ? AND idem_key = ? AND method = ? AND path = ?";
 
   private final JdbcTemplate jdbcTemplate;
 
@@ -64,7 +65,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
       success = response.getStatus() < 400;
     } finally {
       if (!success) {
-        jdbcTemplate.update(DELETE_SQL, tenant, key);
+        jdbcTemplate.update(DELETE_SQL, tenant, key, method, request.getRequestURI());
       } else if (Math.random() < 0.01) {
         jdbcTemplate.update("DELETE FROM idempotency_keys WHERE created_at < now() - interval '7 days'");
       }
@@ -74,6 +75,9 @@ public class IdempotencyFilter extends OncePerRequestFilter {
   private String tenant() {
     Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
     if (authentication != null && authentication.getPrincipal() instanceof UserPrincipal principal) {
+      return principal.tenantId() == null ? "default" : principal.tenantId();
+    }
+    if (authentication != null && authentication.getPrincipal() instanceof SupplierPortalPrincipal principal) {
       return principal.tenantId() == null ? "default" : principal.tenantId();
     }
     return "default";

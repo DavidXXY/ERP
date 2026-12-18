@@ -26,6 +26,8 @@ public interface ReceivableRepository extends JpaRepository<Receivable, UUID> {
   Page<Receivable> findByContractIdOrderByDueDateAsc(UUID contractId, Pageable pageable);
   List<Receivable> findByContractIdOrderByDueDateDesc(UUID contractId);
   List<Receivable> findByDueDateBetweenOrderByDueDateAsc(LocalDate startDate,LocalDate endDate);
+  List<Receivable> findByOrganizationIdIn(Collection<UUID> organizationIds);
+  List<Receivable> findByInvoiceDateBetweenAndInvoiceNoIsNotNull(LocalDate startDate, LocalDate endDate);
 
   boolean existsByCode(String code);
   boolean existsBySourceNo(String sourceNo);

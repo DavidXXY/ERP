@@ -56,21 +56,26 @@ services:
       retries: 10
 
   minio:
-    # minio/minio was removed from Docker Hub in 2025 and this tag can no longer
-    # be pulled. Replace with a supported S3-compatible image before deploying.
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    # 使用 S3 兼容对象存储，部署环境可以通过 S3_COMPATIBLE_IMAGE 覆盖并固定 digest。
+    image: ${S3_COMPATIBLE_IMAGE:-rustfs/rustfs@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c}
     container_name: ops-erp-minio
     restart: unless-stopped
-    command: server /data --console-address ":9001"
+    command: ["/data"]
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER is required}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ACCESS_KEY: ${MINIO_ROOT_USER:?MINIO_ROOT_USER is required}
+      RUSTFS_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
       TZ: Asia/Shanghai
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
     volumes:
-      - minio_data:/data
+      - rustfs_data:/data
     deploy:
       resources:
         limits:
@@ -82,7 +87,7 @@ services:
         max-size: "20m"
         max-file: "3"
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "sh", "-ec", "curl -fsS http://127.0.0.1:9000/health/ready >/dev/null"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -90,4 +95,4 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  minio_data:
+  rustfs_data:

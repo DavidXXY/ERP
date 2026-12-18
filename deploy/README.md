@@ -81,10 +81,10 @@ sudo vi /etc/ops-erp/ops-erp.env   # 修改密码等敏感信息
 
 登录安全还需配置 `LOGIN_MAX_ATTEMPTS`、`LOGIN_LOCK_MINUTES` 和 `TRUSTED_PROXY_CIDRS`。可信代理只填写实际 Nginx、Ingress 或负载均衡器网段，不得使用全网段。`AUDIT_RETENTION_DAYS` 控制审计日志保留期，默认 365 天；`AUDIT_CLEANUP_BATCH_SIZE` 和 `AUDIT_CLEANUP_MAX_BATCHES` 限制单次任务的事务规模和最大工作量。
 
-`STORAGE_TYPE=minio` 时后端使用 MinIO/S3 兼容对象存储，`MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_BUCKET` 必须与 Docker Compose 或外部对象存储服务一致。`MINIO_PRESIGNED_EXPIRY_SECONDS` 控制附件临时下载链接有效期，建议生产保持 5-15 分钟。开发或单机调试可改为 `STORAGE_TYPE=local`，文件会写入 `LOCAL_STORAGE_PATH` 或默认本地目录。
+`STORAGE_TYPE=minio` 时后端使用 S3 兼容对象存储，`MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`MINIO_BUCKET` 必须与 Docker Compose 或外部对象存储服务一致。当前 Compose 使用 RustFS 1.0.7，并将数据写入新的 `rustfs_data` 卷。原有 `minio_data` 卷不会自动迁移，升级前请使用 S3 客户端完成全量复制和抽样下载校验。`MINIO_PRESIGNED_EXPIRY_SECONDS` 控制附件临时下载链接有效期，建议生产保持 5-15 分钟。开发或单机调试可改为 `STORAGE_TYPE=local`，文件会写入 `LOCAL_STORAGE_PATH` 或默认本地目录。
 
 ```bash
-# 启动基础设施（Docker）
+# 启动基础设施（Docker）。先设置 S3_COMPATIBLE_IMAGE，选择当前受支持的 S3 兼容镜像。
 cd deploy
 docker compose up -d
 ```
@@ -115,9 +115,9 @@ docker compose -f docker-compose.yml up -d
 
 微信小程序的 AppID、域名、构建和审核步骤见 `docs/WECHAT_MINIPROGRAM_DEPLOYMENT.md`。小程序使用同一套 Spring Boot API，不需要单独部署应用服务器。
 
-全新空库首先执行 `B77__fresh_install_baseline.sql`，一次性创建截至 V77 的完整结构和基础权限配置，随后继续执行 V78 之后的增量迁移。当前增量版本为 V148。
+全新空库首先执行 `B77__fresh_install_baseline.sql`，一次性创建截至 V77 的完整结构和基础权限配置，随后继续执行 V78 之后的增量迁移。当前增量版本为 V179。
 
-已有 V77 数据库会跳过 B77 基线并继续执行增量迁移。应用默认仅忽略已合并且不再随包发布的历史迁移缺失记录，仍校验当前发布迁移的顺序和校验和。升级前必须备份数据库，并先在预发布副本验证 V78 至 V148；不要关闭 Flyway 当前迁移校验。
+已有 V77 数据库会跳过 B77 基线并继续执行增量迁移。应用默认仅忽略已合并且不再随包发布的历史迁移缺失记录，仍校验当前发布迁移的顺序和校验和。升级前必须备份数据库，并先在预发布副本验证 V78 至 V179；不要关闭 Flyway 当前迁移校验。
 
 ```bash
 # 后端健康检查

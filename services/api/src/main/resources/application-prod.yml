@@ -24,6 +24,8 @@ spring:
     properties:
       hibernate:
         format_sql: false
+        jdbc:
+          time_zone: ${OPS_BUSINESS_ZONE:Asia/Shanghai}
 
   # Redis — 生产环境开启（会话缓存、数据缓存）
   data:
@@ -89,6 +91,7 @@ springdoc:
 
 # 业务配置
 ops:
+  business-zone: ${OPS_BUSINESS_ZONE:Asia/Shanghai}
   backup:
     status-directory: ${OPS_STATUS_DIR:/var/backups/ops-erp/.status}
   security:

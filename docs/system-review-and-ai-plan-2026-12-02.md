@@ -22,7 +22,7 @@
 | 后端规模 | 701 个 Java 文件 / 61,230 行 | `services/api/src/main/java` |
 | 接口面 | 52 个 Controller / 669 个 `@*Mapping` | 单体 API |
 | 领域模型 | 217 个实体 / 162 个 Repository / 79 个 Service | 20 个业务模块 |
-| 迁移 | B77 基线 + V100–V160，主目录 84 个 | 另有 H2 镜像 `migration-h2` |
+| 迁移 | B77 基线 + V78–V179，主目录持续增量 | 另有 H2 镜像 `migration-h2` |
 | 后端测试 | 64 个测试类 / 8,875 行 / 262 个用例 | 测试代码占比约 14.5% |
 | 管理端 | 100 个 view / 71,744 行 | 最大视图 `ProjectManagementView.vue` 3,170 行 |
 | 管理端测试 | 10 个测试文件 / 40 个用例 | 函数覆盖率 8.62%（提交记录） |

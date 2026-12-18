@@ -1,6 +1,7 @@
 package com.company.ops.api.modules.office.service;
 
 import com.company.ops.api.modules.crm.domain.ContractStatus;
+import com.company.ops.api.common.time.BusinessTime;
 import com.company.ops.api.modules.crm.domain.ReceivableStatus;
 import com.company.ops.api.modules.crm.repository.ReceivableRepository;
 import com.company.ops.api.modules.crm.repository.ServiceContractRepository;
@@ -17,7 +18,6 @@ import com.company.ops.api.modules.office.domain.SystemNotification;
 import com.company.ops.api.modules.office.repository.SystemNotificationRepository;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.UUID;
 import java.util.Set;
 import java.util.HashSet;
@@ -33,7 +33,8 @@ public class ReminderScheduler {
   private final InventoryPartRepository parts; private final SystemNotificationRepository notifications; private final OfficeService officeService;
   private final ProjectRepository projects;
   private final ContractMilestoneRepository milestones;
-  public ReminderScheduler(EquipmentAssetRepository equipment,EmployeeCertificateRepository certificates,ServiceContractRepository contracts,ReceivableRepository receivables,InventoryPartRepository parts,SystemNotificationRepository notifications,OfficeService officeService,ProjectRepository projects,ContractMilestoneRepository milestones){this.equipment=equipment;this.certificates=certificates;this.contracts=contracts;this.receivables=receivables;this.parts=parts;this.notifications=notifications;this.officeService=officeService;this.projects=projects;this.milestones=milestones;}
+  private final BusinessTime businessTime;
+  public ReminderScheduler(EquipmentAssetRepository equipment,EmployeeCertificateRepository certificates,ServiceContractRepository contracts,ReceivableRepository receivables,InventoryPartRepository parts,SystemNotificationRepository notifications,OfficeService officeService,ProjectRepository projects,ContractMilestoneRepository milestones,BusinessTime businessTime){this.equipment=equipment;this.certificates=certificates;this.contracts=contracts;this.receivables=receivables;this.parts=parts;this.notifications=notifications;this.officeService=officeService;this.projects=projects;this.milestones=milestones;this.businessTime=businessTime;}
   @Scheduled(cron="${ops.sla.cron:0 */10 * * * *}") @Transactional
   @SchedulerLock(name = "approvalSlaScan", lockAtLeastFor = "PT30S", lockAtMostFor = "PT5M")
   public void scanApprovalSla(){ officeService.scanApprovalSla(); }
@@ -41,7 +42,7 @@ public class ReminderScheduler {
   @SchedulerLock(name = "officeReminderRefresh", lockAtLeastFor = "PT1M", lockAtMostFor = "PT30M")
   public void refreshScheduled(){ refresh(); }
   @Transactional
-  public int refresh(){LocalDate today=LocalDate.now();int count=0;
+  public int refresh(){LocalDate today=businessTime.today();int count=0;
     Set<String> existing=new HashSet<>(notifications.findAllDedupKeys());
     for(var item:equipment.findByStatusNotAndNextMaintenanceDateLessThanEqualOrderByNextMaintenanceDateAsc(EquipmentStatus.RETIRED,today.plusDays(7)))count+=create(existing,"EQUIPMENT_DUE:"+item.getId()+":"+item.getNextMaintenanceDate(),"EQUIPMENT","设备服务到期",item.getCode()+" · "+item.getName()+" · "+item.getNextMaintenanceDate(),"EQUIPMENT",item.getId());
     for(var item:certificates.findByExpiryDateBetweenOrderByExpiryDateAsc(today,today.plusDays(30)))count+=create(existing,"CERTIFICATE_EXPIRY:"+item.getId()+":"+item.getExpiryDate(),"CERTIFICATE","人员证书即将到期",item.getCertificateType()+" · "+item.getCertificateNo()+" · "+item.getExpiryDate(),"CERTIFICATE",item.getId());
@@ -65,7 +66,7 @@ public class ReminderScheduler {
       if(item.getStage()==ProjectStage.CLOSED)continue;
       count+=create(existing,"PROJECT_WARRANTY_END:"+item.getId()+":"+item.getWarrantyEndDate(),"PROJECT","项目质保即将到期",item.getCode()+" · "+item.getName()+" · 质保截止 "+item.getWarrantyEndDate(),"PROJECT",item.getId());
     }
-    for(var item:projects.findByApprovalStatusAndCreatedAtBefore(ProjectApprovalStatus.PENDING,today.atStartOfDay().minusDays(3).atOffset(ZoneOffset.ofHours(8)))){
+    for(var item:projects.findByApprovalStatusAndCreatedAtBefore(ProjectApprovalStatus.PENDING,today.minusDays(3).atStartOfDay(businessTime.zoneId()).toOffsetDateTime())){
       count+=create(existing,"PROJECT_PENDING_APPROVAL:"+item.getId(),"PROJECT","立项审批待处理",item.getCode()+" · "+item.getName()+" · 已提交超过 3 天","PROJECT",item.getId());
     }
     return count;}

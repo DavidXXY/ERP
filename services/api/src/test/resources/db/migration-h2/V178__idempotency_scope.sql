@@ -1,0 +1,1 @@
+-- H2 builds this change from the JPA entities; keep a no-op mirror for parity checks.

@@ -4,6 +4,7 @@ import static com.company.ops.api.common.util.MoneyUtils.amount;
 import static com.company.ops.api.modules.finance.dto.FinanceAnalyticsDtos.*;
 
 import com.company.ops.api.common.exception.BusinessException;
+import com.company.ops.api.common.time.BusinessTime;
 import com.company.ops.api.modules.crm.domain.Customer;
 import com.company.ops.api.modules.crm.domain.Receivable;
 import com.company.ops.api.modules.crm.domain.ReceivableReceipt;
@@ -54,9 +55,9 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.cache.annotation.Cacheable;
 
 @Service
 public class FinanceAnalyticsService {
@@ -79,7 +80,45 @@ public class FinanceAnalyticsService {
   private final LedgerService ledgerService;
   private final TaxFilingGuard taxFilingGuard;
   private final FinanceOrganizationScopeService organizationScopeService;
+  private final BusinessTime businessTime;
 
+  @Autowired
+  public FinanceAnalyticsService(
+      ReceivableRepository receivables,
+      ReceivableReceiptRepository receipts,
+      ServiceContractRepository contracts,
+      CustomerRepository customers,
+      ProcurementPayableRepository payables,
+      PaymentRecordRepository payments,
+      PaymentApplicationRepository applications,
+      SupplierInvoiceRepository supplierInvoices,
+      SupplierRepository suppliers,
+      AccountingVoucherRepository vouchers,
+      BankStatementLineRepository bankLines,
+      BusinessControlRecordRepository controls,
+      LedgerService ledgerService,
+      TaxFilingGuard taxFilingGuard,
+      FinanceOrganizationScopeService organizationScopeService,
+      BusinessTime businessTime) {
+    this.receivables = receivables;
+    this.receipts = receipts;
+    this.contracts = contracts;
+    this.customers = customers;
+    this.payables = payables;
+    this.payments = payments;
+    this.applications = applications;
+    this.supplierInvoices = supplierInvoices;
+    this.suppliers = suppliers;
+    this.vouchers = vouchers;
+    this.bankLines = bankLines;
+    this.controls = controls;
+    this.ledgerService = ledgerService;
+    this.taxFilingGuard = taxFilingGuard;
+    this.organizationScopeService = organizationScopeService;
+    this.businessTime = businessTime;
+  }
+
+  /** Backward compatible constructor for focused unit tests and integrations. */
   public FinanceAnalyticsService(
       ReceivableRepository receivables,
       ReceivableReceiptRepository receipts,
@@ -96,38 +135,31 @@ public class FinanceAnalyticsService {
       LedgerService ledgerService,
       TaxFilingGuard taxFilingGuard,
       FinanceOrganizationScopeService organizationScopeService) {
-    this.receivables = receivables;
-    this.receipts = receipts;
-    this.contracts = contracts;
-    this.customers = customers;
-    this.payables = payables;
-    this.payments = payments;
-    this.applications = applications;
-    this.supplierInvoices = supplierInvoices;
-    this.suppliers = suppliers;
-    this.vouchers = vouchers;
-    this.bankLines = bankLines;
-    this.controls = controls;
-    this.ledgerService = ledgerService;
-    this.taxFilingGuard = taxFilingGuard;
-    this.organizationScopeService = organizationScopeService;
+    this(receivables, receipts, contracts, customers, payables, payments, applications,
+        supplierInvoices, suppliers, vouchers, bankLines, controls, ledgerService,
+        taxFilingGuard, organizationScopeService, new BusinessTime("Asia/Shanghai"));
   }
 
   @Transactional(readOnly = true)
-  @Cacheable(value = "financeAnalytics", key = "{T(com.company.ops.api.common.tenant.TenantContext).currentTenant(), #requestedAsOf, #requestedYear, #organizationId, #includeDescendants}")
   public FinanceAnalyticsResponse analytics(LocalDate requestedAsOf, Integer requestedYear,
       UUID organizationId, boolean includeDescendants) {
-    LocalDate asOf = requestedAsOf == null ? LocalDate.now() : requestedAsOf;
+    // The authorized organization scope depends on the current principal.
+    // Keep this response uncached until the resolved scope is part of the key.
+    LocalDate asOf = requestedAsOf == null ? businessTime.today() : requestedAsOf;
     int year = requestedYear == null ? asOf.getYear() : requestedYear;
     if (year < 2000 || year > 2200) throw new BusinessException("财务年度必须在 2000 到 2200 之间");
 
     Scope scope = organizationScopeService.resolve(organizationId, includeDescendants);
-    List<Receivable> allReceivables = receivables.findAll().stream()
-        .filter(item -> scope.includes(item.getOrganizationId())).toList();
+    List<Receivable> allReceivables = scope.unrestricted()
+        ? receivables.findAll()
+        : scope.organizationIds().isEmpty() ? List.of()
+        : receivables.findByOrganizationIdIn(scope.organizationIds());
     Set<UUID> receivableIds = allReceivables.stream().map(Receivable::getId)
         .filter(java.util.Objects::nonNull).collect(Collectors.toUnmodifiableSet());
-    List<ProcurementPayable> allPayables = payables.findAll().stream()
-        .filter(item -> scope.includes(item.getOrganizationId())).toList();
+    List<ProcurementPayable> allPayables = scope.unrestricted()
+        ? payables.findAll()
+        : scope.organizationIds().isEmpty() ? List.of()
+        : payables.findByOrganizationIdIn(scope.organizationIds());
     Set<UUID> payableIds = allPayables.stream().map(ProcurementPayable::getId)
         .filter(java.util.Objects::nonNull).collect(Collectors.toUnmodifiableSet());
     Set<UUID> orderIds = allPayables.stream().map(ProcurementPayable::getOrderId)
@@ -190,8 +222,9 @@ public class FinanceAnalyticsService {
 
   @Transactional(readOnly = true)
   public List<TaxInvoiceLine> taxLedger(LocalDate from, LocalDate to, String requestedSide, String requestedStatus) {
-    LocalDate start = from == null ? LocalDate.of(LocalDate.now().getYear(), 1, 1) : from;
-    LocalDate end = to == null ? LocalDate.now() : to;
+    LocalDate today = businessTime.today();
+    LocalDate start = from == null ? LocalDate.of(today.getYear(), 1, 1) : from;
+    LocalDate end = to == null ? today : to;
     if (end.isBefore(start)) throw new BusinessException("税务台账结束日期不能早于开始日期");
     String side = normalizeOptional(requestedSide);
     String status = normalizeOptional(requestedStatus);
@@ -215,10 +248,10 @@ public class FinanceAnalyticsService {
     if (!Set.of("VOIDED", "RED_FLUSHED").contains(target)) {
       throw new BusinessException("发票调整状态只能选择作废或红冲");
     }
-    if (request.adjustmentDate().isAfter(LocalDate.now())) throw new BusinessException("调整日期不能晚于今天");
+    if (request.adjustmentDate().isAfter(businessTime.today())) throw new BusinessException("调整日期不能晚于今天");
     taxFilingGuard.assertUnlocked(request.adjustmentDate());
     String actor = currentName();
-    OffsetDateTime adjustedAt = OffsetDateTime.now();
+    OffsetDateTime adjustedAt = businessTime.now();
     if ("OUTPUT".equals(side)) {
       Receivable item = receivables.findById(id).orElseThrow(() -> new BusinessException("销项发票不存在"));
       requireAdjustable(item.getInvoiceNo(), item.getTaxStatus());
@@ -377,9 +410,7 @@ public class FinanceAnalyticsService {
   }
 
   private List<TaxInvoiceLine> outputTaxLines(LocalDate start, LocalDate end) {
-    List<Receivable> source = receivables.findAll().stream()
-        .filter(item -> item.getInvoiceNo() != null && item.getInvoiceDate() != null)
-        .filter(item -> !item.getInvoiceDate().isBefore(start) && !item.getInvoiceDate().isAfter(end)).toList();
+    List<Receivable> source = receivables.findByInvoiceDateBetweenAndInvoiceNoIsNotNull(start, end);
     Map<UUID, Customer> customerMap = customerMap(source.stream().map(Receivable::getCustomerId).toList());
     Map<UUID, ServiceContract> contractMap = contractMap(source.stream().map(Receivable::getContractId)
         .filter(java.util.Objects::nonNull).toList());
@@ -387,8 +418,7 @@ public class FinanceAnalyticsService {
   }
 
   private List<TaxInvoiceLine> inputTaxLines(LocalDate start, LocalDate end) {
-    List<SupplierInvoice> source = supplierInvoices.findAll().stream()
-        .filter(item -> !item.getInvoiceDate().isBefore(start) && !item.getInvoiceDate().isAfter(end)).toList();
+    List<SupplierInvoice> source = supplierInvoices.findByInvoiceDateBetween(start, end);
     Map<UUID, Supplier> supplierMap = supplierMap(source.stream().map(SupplierInvoice::getSupplierId).toList());
     return source.stream().map(item -> toInputTaxLine(item, supplierMap)).toList();
   }

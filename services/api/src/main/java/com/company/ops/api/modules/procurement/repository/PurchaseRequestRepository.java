@@ -17,6 +17,7 @@ public interface PurchaseRequestRepository extends JpaRepository<PurchaseRequest
   List<PurchaseRequest> findAllByOrderByCreatedAtDesc();
 
   List<PurchaseRequest> findByBatchIdOrderByLineNoAsc(UUID batchId);
+  List<PurchaseRequest> findByProjectId(UUID projectId);
   List<PurchaseRequest> findByApprovalStatus(ApprovalStatus approvalStatus);
   List<PurchaseRequest> findByApprovalRequestId(UUID approvalRequestId);
 

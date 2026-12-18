@@ -21,6 +21,7 @@ public interface ProcurementPayableRepository extends JpaRepository<ProcurementP
   List<ProcurementPayable> findAllByOrderByDueDateAsc();
   Page<ProcurementPayable> findAllByOrderByDueDateAsc(Pageable pageable);
   List<ProcurementPayable> findByDueDateBetweenOrderByDueDateAsc(LocalDate startDate,LocalDate endDate);
+  List<ProcurementPayable> findByOrganizationIdIn(Collection<UUID> organizationIds);
   List<ProcurementPayable> findByOrderId(UUID orderId);
   List<ProcurementPayable> findByOrderIdIn(Collection<UUID> orderIds);
   List<ProcurementPayable> findBySupplierIdOrderByCreatedAtDesc(UUID supplierId);

@@ -55,7 +55,7 @@ http://localhost:8080/api-docs
 
 ## 数据库迁移
 
-生产使用 PostgreSQL 16 和 Flyway。新数据库从 `B77__fresh_install_baseline.sql` 建立基线，再执行 V78 之后的增量迁移；当前增量版本为 V100。不要手工修改数据库结构或已执行迁移。
+生产使用 PostgreSQL 16 和 Flyway。新数据库从 `B77__fresh_install_baseline.sql` 建立基线，再执行 V78 之后的增量迁移；当前增量版本为 V179。不要手工修改数据库结构或已执行迁移。
 
 本地开发库可重复执行以下命令补充业务演示数据：
 
